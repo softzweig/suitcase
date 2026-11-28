@@ -149,6 +149,52 @@ describe("pg-core database quirks", () => {
     expect(JSON.stringify(found?.metadata)).toBe('{"a":2,"b":1}');
   });
 
+  it("matches an instant regardless of how the ISO string is spelled", async () => {
+    const asset = await connection.repositories.assets.insert(newAsset());
+    const row = newResource({ assetId: asset.id, createdAt: "2026-01-01T00:00:00.000Z" });
+    await connection.repositories.resources.insert(row);
+
+    // Text equality needs the same bytes, so a value without milliseconds would miss. The
+    // column holds an instant, and the repository canonicalizes what it is given, so it hits.
+    const found = await connection.repositories.resources.findMany({
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+
+    expect(found).toEqual([row]);
+  });
+
+  it("canonicalizes a non-canonical instant on write", async () => {
+    const asset = await connection.repositories.assets.insert(newAsset());
+    const row = newResource({ assetId: asset.id, createdAt: "2026-01-01T00:00:00Z" });
+    await connection.repositories.resources.insert(row);
+
+    const found = await connection.repositories.resources.findById(row.id);
+
+    // The column normalizes the value it is handed, so the stored instant still reads back in
+    // the form every read produces rather than in whatever form the writer used.
+    expect(found?.createdAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("stores and reads the same instant under any session time zone", async () => {
+    const asset = await connection.repositories.assets.insert(newAsset());
+
+    // The driver hands the column back as text in the session's zone, and the column parses
+    // that into a `Date` before reading it, so a half-hour offset must still produce the same
+    // UTC string, on the way in and on the way out.
+    await connection.client.exec("set timezone = 'Asia/Kolkata'");
+
+    try {
+      const row = newResource({ assetId: asset.id, createdAt: "2026-01-01T00:00:00.123Z" });
+      await connection.repositories.resources.insert(row);
+
+      const found = await connection.repositories.resources.findById(row.id);
+
+      expect(found?.createdAt).toBe("2026-01-01T00:00:00.123Z");
+    } finally {
+      await connection.client.exec("set timezone = 'UTC'");
+    }
+  });
+
   it("creates the gin and partial indexes", async () => {
     const { rows } = await connection.client.query<{ indexdef: string }>(
       "select indexdef from pg_indexes where tablename in ('resources', 'upload_sessions')",
