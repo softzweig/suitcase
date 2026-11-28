@@ -27,16 +27,22 @@ strategy. Writes require a driver that supports `returning()`.
 
 ## Tables and migrations
 
-Both dialects ship a schema and committed migrations:
+Both dialects export their schema, not their migrations. Import the tables and unpack them into a
+file drizzle-kit can read:
 
-```text
-packages/drizzle/src/pg-core/schema.ts
-packages/drizzle/src/sqlite-core/schema.ts
-packages/drizzle/migrations/pg
-packages/drizzle/migrations/sqlite
+```ts
+import { tables } from "@softzweig/suitcase-drizzle/pg-core";
+
+export const { assets, resources, uploadSessions } = tables;
 ```
 
-Apply the migrations with your own tool, or use `drizzle-kit push` in development.
+Generate and apply migrations from there with your own tooling, or run `drizzle-kit push` in
+development. Rows are the DTOs with dialect column types applied: ids are `uuid` on Postgres and
+`text` on SQLite, `jsonb` becomes `text` in JSON mode, and instants are `timestamp (3) with time
+zone` on Postgres against ISO-8601 `text` on SQLite.
+
+The `migrations/` folders in this repository are fixtures that the integration tests apply to PGlite
+and libSQL; they are not published.
 
 ## Custom repositories
 
