@@ -11,11 +11,38 @@ import {
   UploadStatus,
 } from "@softzweig/suitcase-core";
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  customType,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export type AssetRow = typeof assets.$inferSelect;
 export type ResourceRow = typeof resources.$inferSelect;
 export type UploadSessionRow = typeof uploadSessions.$inferSelect;
+
+/**
+ * A UTC instant stored as `timestamptz` and read back as the ISO-8601 string the contracts use.
+ *
+ * Drizzle's own `mode: "string"` hands back the driver's text form (`2026-11-28 12:34:56.789+00`),
+ * which is not an ISO timestamp, and `Date` mode would change every row type and with it the
+ * identity mappers in `PostgresRepository`. Normalizing in the column keeps row and DTO the same
+ * shape while the database compares instants, so ordering never depends on the string form or on
+ * the database collation. Millisecond precision matches what the ISO strings can carry, so a
+ * value read, written back and read again is unchanged.
+ */
+const isoTimestamp = customType<{ data: string; driverData: string }>({
+  dataType: () => "timestamp (3) with time zone",
+  // Canonical on both sides: UTC with milliseconds. A client value carrying an offset or no
+  // fractional part cannot make two representations of one instant compare as different rows.
+  fromDriver: (value) => new Date(value).toISOString(),
+  toDriver: (value) => new Date(value).toISOString(),
+});
 
 const assets = pgTable(
   "assets",
@@ -25,7 +52,7 @@ const assets = pgTable(
     // runs out of band. Reads filter on this column, which is why it is a state and not just a
     // nullable timestamp.
     status: text("status").$type<AssetStatus>().notNull().default(AssetStatus.ACTIVE),
-    deletedAt: text("deleted_at"),
+    deletedAt: isoTimestamp("deleted_at"),
     hashHex: text("hash_hex").notNull(),
     hashAlgorithm: text("hash_algorithm").$type<AssetHashAlgorithm>().notNull(),
     size: integer("size").notNull(),
@@ -59,8 +86,8 @@ const resources = pgTable(
     label: text("label"),
     fileName: text("file_name").notNull(),
     metadata: jsonb("metadata").$type<ResourceMetadata>(),
-    createdAt: text("created_at").notNull(),
-    updatedAt: text("updated_at"),
+    createdAt: isoTimestamp("created_at").notNull(),
+    updatedAt: isoTimestamp("updated_at"),
   } satisfies Record<keyof Resource, unknown>,
   (table) => [
     // Reference counting and garbage collection walk from an asset to its
@@ -108,9 +135,9 @@ const uploadSessions = pgTable(
     size: integer("size").notNull(),
     mimeType: text("mime_type").notNull(),
     fileName: text("file_name").notNull(),
-    expiresAt: text("expires_at").notNull(),
-    createdAt: text("created_at").notNull(),
-    updatedAt: text("updated_at"),
+    expiresAt: isoTimestamp("expires_at").notNull(),
+    createdAt: isoTimestamp("created_at").notNull(),
+    updatedAt: isoTimestamp("updated_at"),
   } satisfies Record<keyof UploadSession, unknown>,
   (table) => [
     // Expiry only ever sweeps sessions that can still expire, so a partial index

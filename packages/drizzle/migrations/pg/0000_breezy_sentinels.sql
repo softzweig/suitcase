@@ -1,7 +1,7 @@
 CREATE TABLE "assets" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"status" text DEFAULT 'active' NOT NULL,
-	"deleted_at" text,
+	"deleted_at" timestamp (3) with time zone,
 	"hash_hex" text NOT NULL,
 	"hash_algorithm" text NOT NULL,
 	"size" integer NOT NULL,
@@ -18,8 +18,8 @@ CREATE TABLE "resources" (
 	"label" text,
 	"file_name" text NOT NULL,
 	"metadata" jsonb,
-	"created_at" text NOT NULL,
-	"updated_at" text
+	"created_at" timestamp (3) with time zone NOT NULL,
+	"updated_at" timestamp (3) with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "upload_sessions" (
@@ -35,9 +35,9 @@ CREATE TABLE "upload_sessions" (
 	"size" integer NOT NULL,
 	"mime_type" text NOT NULL,
 	"file_name" text NOT NULL,
-	"expires_at" text NOT NULL,
-	"created_at" text NOT NULL,
-	"updated_at" text
+	"expires_at" timestamp (3) with time zone NOT NULL,
+	"created_at" timestamp (3) with time zone NOT NULL,
+	"updated_at" timestamp (3) with time zone
 );
 --> statement-breakpoint
 ALTER TABLE "resources" ADD CONSTRAINT "resources_asset_id_assets_id_fk" FOREIGN KEY ("asset_id") REFERENCES "public"."assets"("id") ON DELETE restrict ON UPDATE cascade;--> statement-breakpoint

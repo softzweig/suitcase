@@ -27,10 +27,15 @@ const uuidV4 = () => v4();
 /**
  * SQLite has no uuid column type, so identifiers are `text`, and no `jsonb`, so
  * JSON columns are `text` with drizzle's json mode, which serializes on write and
- * parses on read. Everything else mirrors `pg-core`.
+ * parses on read. It has no timestamp type either: instants stay ISO-8601 `text`,
+ * which compares in time order under the default BINARY collation as long as the
+ * values are canonical, and `pg-core` hands the same canonical strings out of its
+ * `timestamptz` columns.
  *
  * Index names are explicit here: drizzle's sqlite helpers require one, whereas the
  * postgres ones derive it from the table and columns.
+ *
+ * @human
  */
 const assets = sqliteTable(
   "assets",
