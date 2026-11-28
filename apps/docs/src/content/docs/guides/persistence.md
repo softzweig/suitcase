@@ -46,16 +46,35 @@ The definition stays data.
 
 ## Migrations
 
-The package ships committed migrations for both dialects:
+You own the migrations; the package exports the schema rather than the SQL. `tables` holds the three
+definitions, and drizzle-kit discovers tables through named exports, so it is unpacked into a file
+your config points at:
 
-```text
-packages/drizzle/migrations/pg
-packages/drizzle/migrations/sqlite
+```ts
+// drizzle/suitcase.ts
+import { tables } from "@softzweig/suitcase-drizzle/pg-core";
+
+export const { assets, resources, uploadSessions } = tables;
 ```
 
-Apply them with your migration tool of choice, or use `drizzle-kit push` in development. The repo
-generates migrations with `pnpm db:generate`; the generator discovers every `drizzle.*.config.ts`,
-runs each config, and exits non-zero if any fails.
+```ts
+// drizzle.config.ts
+import { defineConfig } from "drizzle-kit";
+
+export default defineConfig({
+  dialect: "postgresql",
+  schema: "./drizzle/suitcase.ts",
+  out: "./drizzle",
+});
+```
+
+`drizzle-kit generate` writes the SQL and `drizzle-kit migrate` applies it; `push` is fine while
+developing. For the SQLite tables, import from `@softzweig/suitcase-drizzle/sqlite-core` and set
+`dialect: "sqlite"`.
+
+The migrations committed in this repository are fixtures for the adapter's own integration tests,
+which apply them to a real Postgres (PGlite) and libSQL database. They are not part of the published
+package, so they are not your migration history; `pnpm db:generate` regenerates them here.
 
 ## Custom repositories
 

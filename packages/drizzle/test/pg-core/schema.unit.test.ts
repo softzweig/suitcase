@@ -65,3 +65,23 @@ describe("pg-core schema indexes", () => {
     });
   });
 });
+
+describe("pg-core schema time columns", () => {
+  // Drizzle's `mode: "string"` hands back the driver's own text form and `Date` rows would break
+  // the identity mappers, so the column normalizes to ISO itself. Text would leave ordering to
+  // the representation and the database collation.
+  it("stores every instant as timestamptz with millisecond precision", () => {
+    const instants = [
+      assets.deletedAt,
+      resources.createdAt,
+      resources.updatedAt,
+      uploadSessions.expiresAt,
+      uploadSessions.createdAt,
+      uploadSessions.updatedAt,
+    ];
+
+    expect(new Set(instants.map((column) => column.getSQLType()))).toEqual(
+      new Set(["timestamp (3) with time zone"]),
+    );
+  });
+});

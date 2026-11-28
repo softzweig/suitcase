@@ -77,7 +77,8 @@ export const handleOperation = createHttpHandler(
 Mount `handleOperation` where your runtime expects a `Request` handler. In a Next.js App Router
 route, `export const POST = handleOperation`.
 
-The SQLite tables come from the migrations in `packages/drizzle/migrations/sqlite`. See
+The tables come from the schema `@softzweig/suitcase-drizzle/sqlite-core` exports; generate a
+migration from it and apply it before starting the server. See
 [Persistence](/suitcase/guides/persistence/) for the Drizzle setup.
 
 ## 3. Create the client
