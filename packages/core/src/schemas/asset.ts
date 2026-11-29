@@ -64,6 +64,8 @@ export const AssetSchema = AssetData.extend({
   // specifically relevant in the context of S3.
   key: z.string(),
 
+  // Stamped by the storage layer: `createdAt` on insert and `updatedAt` on every later update,
+  // so it stays null until the row is first patched.
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime().nullable(),
 });

@@ -1,18 +1,18 @@
-import type { Repository } from "@softzweig/spindle-core/repository";
 import type { DrizzleContext } from "@softzweig/spindle-drizzle";
 import type { Asset, Resource } from "@softzweig/suitcase-core";
 import { AssetStatus } from "@softzweig/suitcase-core";
 import type {
   ResourceRepository,
   SuitcaseDto,
+  SuitcaseRepository,
   UploadSessionRepository,
 } from "@softzweig/suitcase-server/repository";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { newAsset, newResource, newUploadSession } from "../support/fixtures.js";
 
-type Repo<T extends SuitcaseDto> = Repository<T, DrizzleContext> & {
-  withContext(context: DrizzleContext): Repository<T, DrizzleContext>;
+type Repo<T extends SuitcaseDto> = SuitcaseRepository<T, DrizzleContext> & {
+  withContext(context: DrizzleContext): SuitcaseRepository<T, DrizzleContext>;
 };
 
 export type TestDatabase = {
@@ -201,11 +201,21 @@ export const describeRepositories = (name: string, create: () => Promise<TestDat
         await expect(db.assets.findById(inserted.id)).resolves.toEqual(inserted);
       });
 
+      it("defaults the timestamps an insert omits", async () => {
+        const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...asset } = newAsset();
+
+        const inserted = await db.assets.insert(asset);
+
+        expect(new Date(inserted.createdAt).toISOString()).toBe(inserted.createdAt);
+        expect(inserted.updatedAt).toBeNull();
+      });
+
       it("patches one row by id", async () => {
         const row = await givenResource();
-        const patched = { ...row, label: "renamed" };
 
-        await expect(db.resources.patch(row.id, { label: "renamed" })).resolves.toEqual(patched);
+        const patched = await db.resources.patch(row.id, { label: "renamed" });
+
+        expect(patched).toMatchObject({ ...row, label: "renamed", updatedAt: expect.any(String) });
         await expect(db.resources.findById(row.id)).resolves.toEqual(patched);
       });
 
@@ -213,7 +223,9 @@ export const describeRepositories = (name: string, create: () => Promise<TestDat
         const row = await givenResource();
         const dto = { label: "renamed", metadata: { tag: 1 } };
 
-        await expect(db.resources.patch(row.id, dto)).resolves.toEqual({ ...row, ...dto });
+        const patched = await db.resources.patch(row.id, dto);
+
+        expect(patched).toMatchObject({ ...row, ...dto, updatedAt: expect.any(String) });
       });
 
       it("rejects patching an unknown id", async () => {

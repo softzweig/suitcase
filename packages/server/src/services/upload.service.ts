@@ -247,12 +247,13 @@ export class UploadService<
           ...finalClaims,
           intent: finalClaims.intent ?? null,
           metadata: finalClaims.metadata ?? null,
+          // Pinned to the instant `expiresAt` was derived from, so the window is exactly the
+          // one the caller asked for.
           createdAt: dateNow.toISOString(),
           expiresAt: expiresAt.toISOString(),
           kind,
           resourceId: null,
           status: UploadStatus.PENDING,
-          updatedAt: null,
           owner,
         });
 
@@ -457,8 +458,6 @@ export class UploadService<
           label: null,
           fileName: upload.fileName,
           metadata: upload.metadata,
-          createdAt: new Date().toISOString(),
-          updatedAt: null,
         })
         .unwrap();
 

@@ -5,9 +5,9 @@ import type { Asset, Resource, UploadSession } from "@softzweig/suitcase-core";
 
 import type { SuitcaseTransactionRunner } from "../server.js";
 import {
-  MemoryRepository,
   MemoryResourceRepository,
   MemoryUploadSessionRepository,
+  SuitcaseMemoryRepository,
 } from "./repository.js";
 
 export interface MemoryRepositoryOptions {
@@ -33,7 +33,7 @@ export interface MemoryRepositoryOptions {
  * ```
  */
 export interface MemoryRepositories {
-  readonly assets: MemoryRepository<Asset>;
+  readonly assets: SuitcaseMemoryRepository<Asset>;
   readonly resources: MemoryResourceRepository;
   readonly uploadSessions: MemoryUploadSessionRepository;
 
@@ -62,7 +62,7 @@ export const createMemoryRepositories = (
   const resourceStore = new MemoryStore<Resource>();
   const uploadStore = new MemoryStore<UploadSession>();
 
-  const assets = new MemoryRepository<Asset>(assetStore, createId);
+  const assets = new SuitcaseMemoryRepository<Asset>(assetStore, createId);
   const resources = new MemoryResourceRepository(resourceStore, assetStore, createId);
   const uploadSessions = new MemoryUploadSessionRepository(uploadStore, createId);
 

@@ -60,7 +60,7 @@ export class MemoryRepository<
   }
 
   /** The rows matching `filter`, read in one go and never mutated in place. */
-  private matching(filter: Readonly<TFilter>): TType[] {
+  protected matching(filter: Readonly<TFilter>): TType[] {
     return this.store.all.filter((row) => this.matches(row, filter));
   }
 
@@ -80,13 +80,46 @@ export class MemoryRepository<
   }
 }
 
+/**
+ * A repository over a Suitcase row, which also owns its timestamps the way the drizzle schema
+ * does: `createdAt` is stamped on insert, `updatedAt` stays null until the row is first patched.
+ */
+export class SuitcaseMemoryRepository<
+  TType extends SuitcaseDto,
+  TFilter extends EntityFilter<TType> = EntityFilter<TType>,
+> extends MemoryRepository<TType, TFilter> {
+  override async insert(dto: EntityInsert<TType>): Promise<TType> {
+    const row = {
+      ...dto,
+      createdAt: dto.createdAt ?? new Date().toISOString(),
+      updatedAt: dto.updatedAt ?? null,
+    };
+
+    return super.insert(row as EntityInsert<TType>);
+  }
+
+  /** Mirrors the columns' update default: the patch's own value wins when it carries one. */
+  override async patchWhere(
+    filter: Readonly<TFilter>,
+    patch: Partial<Omit<TType, "id">>,
+  ): Promise<TType[]> {
+    if (!hasClause(filter)) return [];
+
+    const updatedAt = new Date().toISOString();
+
+    return this.matching(filter).map((row) =>
+      this.store.set({ ...row, updatedAt, ...patch } as TType),
+    );
+  }
+}
+
 /** Whether `filter` carries at least one clause; an undefined value is not one. */
 function hasClause(filter: Readonly<Record<string, unknown>>): boolean {
   return Object.values(filter).some((value) => value !== undefined);
 }
 
 /** The resource repository, which adds up the size of the assets its rows point at. */
-export class MemoryResourceRepository extends MemoryRepository<Resource> {
+export class MemoryResourceRepository extends SuitcaseMemoryRepository<Resource> {
   constructor(
     store: MemoryStore<Resource>,
     private readonly assets: MemoryStore<Asset>,
@@ -110,7 +143,7 @@ export class MemoryResourceRepository extends MemoryRepository<Resource> {
 }
 
 /** The upload session repository, which adds up the bytes the matching sessions reserve. */
-export class MemoryUploadSessionRepository extends MemoryRepository<UploadSession> {
+export class MemoryUploadSessionRepository extends SuitcaseMemoryRepository<UploadSession> {
   async aggregateUsage(filter: EntityFilter<UploadSession>): Promise<SuitcaseUploadUsage> {
     const sessions = await this.findMany(filter);
 
