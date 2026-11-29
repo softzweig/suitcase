@@ -42,6 +42,8 @@ const ASSET: Asset = {
   mimeType: "image/png",
   bucket: ASSET_BUCKET,
   key: "assets/cat.png",
+  createdAt: NOW,
+  updatedAt: null,
 };
 
 const resourceData = (overrides: Partial<EntityInsert<Resource>> = {}): EntityInsert<Resource> => ({

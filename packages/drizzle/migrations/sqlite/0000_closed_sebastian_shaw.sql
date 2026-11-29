@@ -7,7 +7,9 @@ CREATE TABLE `assets` (
 	`size` integer NOT NULL,
 	`mime_type` text NOT NULL,
 	`bucket` text NOT NULL,
-	`key` text NOT NULL
+	`key` text NOT NULL,
+	`created_at` text NOT NULL,
+	`updated_at` text
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `assets_digest_unique` ON `assets` (`bucket`,`hash_hex`,`hash_algorithm`);--> statement-breakpoint

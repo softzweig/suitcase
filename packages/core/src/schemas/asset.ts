@@ -63,6 +63,9 @@ export const AssetSchema = AssetData.extend({
   // Our physical file location relative to our bucket (root),
   // specifically relevant in the context of S3.
   key: z.string(),
+
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime().nullable(),
 });
 
 export const AssetStatus = Object.freeze({

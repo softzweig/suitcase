@@ -285,6 +285,7 @@ describe("memory usage", () => {
     const resources = new MemoryResourceRepository(memory.resources, memory.assets);
     const asset = await assets.insert({
       bucket: "assets",
+      createdAt: "2026-01-01T00:00:00.000Z",
       deletedAt: null,
       hashAlgorithm: "sha256",
       hashHex: crypto.randomUUID().replaceAll("-", "") + "a".repeat(32),
@@ -292,6 +293,7 @@ describe("memory usage", () => {
       mimeType: "image/png",
       size,
       status: AssetStatus.ACTIVE,
+      updatedAt: null,
     });
 
     return resources.insert({
@@ -399,6 +401,8 @@ describe("createMemoryRepositories", () => {
       hashHex: "a".repeat(64),
       size: 3,
       mimeType: "image/png",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: null,
     });
     await resources.insert({
       assetId: asset.id,
@@ -433,6 +437,8 @@ describe("createMemoryRepositories", () => {
         hashHex: "a".repeat(64),
         size: 3,
         mimeType: "image/png",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: null,
       });
       await resources.insert({
         assetId: asset.id,

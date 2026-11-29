@@ -142,11 +142,13 @@ const givenResource = async (
   const asset = await given.repositories.assetRepo.insert({
     ...hash(crypto.randomUUID()),
     bucket: ASSET_BUCKET,
+    createdAt: new Date().toISOString(),
     deletedAt: null,
     key: `assets/${crypto.randomUUID()}`,
     mimeType: "image/png",
     size,
     status: "active",
+    updatedAt: null,
   });
 
   return given.repositories.resourceRepo.insert({
