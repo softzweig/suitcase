@@ -1,5 +1,23 @@
 # @softzweig/suitcase-core
 
+## 1.1.0
+
+### Minor Changes
+
+- [#59](https://github.com/softzweig/suitcase/pull/59) [`435a7c3`](https://github.com/softzweig/suitcase/commit/435a7c3f33171b31d1df6dd1af48fcc6dc715a8a) Thanks [@vinznt](https://github.com/vinznt)! - Assets now carry `createdAt` and `updatedAt`, and the storage layer owns both timestamps.
+  
+  - `AssetSchema` (and the `Asset` type) includes `createdAt` and a nullable `updatedAt`, matching
+    resources and upload sessions.
+  - The Postgres and SQLite `assets` tables gain `created_at` and `updated_at`, so the shipped
+    migration is regenerated. Across all three tables, `created_at` now defaults to the insert
+    instant and `updated_at` defaults to null and is stamped on every update. The defaults are
+    runtime-only in Drizzle, so they add no migration change of their own.
+  - `@softzweig/suitcase-server` exports `SuitcaseInsert` and `SuitcaseRepository`: an insert may
+    leave out `id`, `createdAt` and `updatedAt` for the backend to fill. Services stop supplying
+    `createdAt`, and the memory repositories apply the same defaults, so an insert never states a
+    timestamp unless it is part of the work, such as pinning an upload session's `createdAt` to the
+    instant its expiry was derived from.
+
 ## 1.0.0
 
 ### Major Changes
