@@ -7,7 +7,9 @@ CREATE TABLE "assets" (
 	"size" integer NOT NULL,
 	"mime_type" text NOT NULL,
 	"bucket" text NOT NULL,
-	"key" text NOT NULL
+	"key" text NOT NULL,
+	"created_at" timestamp (3) with time zone NOT NULL,
+	"updated_at" timestamp (3) with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "resources" (

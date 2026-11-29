@@ -96,6 +96,8 @@ const givenAsset = async (
     deletedAt: null,
     bucket: ASSET_BUCKET,
     key: `assets/${crypto.randomUUID()}`,
+    createdAt: new Date().toISOString(),
+    updatedAt: null,
     ...claims,
     ...overrides,
   });
@@ -318,6 +320,8 @@ describe("AssetService", () => {
         deletedAt: new Date().toISOString(),
         bucket: ASSET_BUCKET,
         key: "assets/gone.png",
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
         ...claims,
       });
 
@@ -477,6 +481,8 @@ describe("AssetService", () => {
         deletedAt,
         bucket: ASSET_BUCKET,
         key: "assets/gone.png",
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
         ...claims,
       });
 
@@ -493,6 +499,8 @@ describe("AssetService", () => {
         deletedAt: new Date().toISOString(),
         bucket: ASSET_BUCKET,
         key: "assets/claimed.png",
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
         ...claims,
       });
 
@@ -529,6 +537,8 @@ describe("AssetService", () => {
         deletedAt: null,
         bucket: ASSET_BUCKET,
         key: "assets/gone.png",
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
         ...claims,
         mimeType: "image/jpeg",
       });

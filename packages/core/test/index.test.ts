@@ -23,6 +23,8 @@ const asset = {
   mimeType: "image/png",
   bucket: "suitcase-uploads",
   key: `assets/${ID}`,
+  createdAt: NOW,
+  updatedAt: null,
 };
 
 const uploadSession = {

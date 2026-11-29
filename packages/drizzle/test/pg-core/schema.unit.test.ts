@@ -73,6 +73,8 @@ describe("pg-core schema time columns", () => {
   it("stores every instant as timestamptz with millisecond precision", () => {
     const instants = [
       assets.deletedAt,
+      assets.createdAt,
+      assets.updatedAt,
       resources.createdAt,
       resources.updatedAt,
       uploadSessions.expiresAt,

@@ -52,6 +52,8 @@ const assets = sqliteTable(
     mimeType: text("mime_type").notNull(),
     bucket: text("bucket").notNull(),
     key: text("key").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at"),
   } satisfies Record<keyof Asset, unknown>,
   (table) => [
     // Content addressing makes the digest the natural key, scoped to the bucket

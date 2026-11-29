@@ -266,6 +266,8 @@ const givenAsset = (given: Given, overrides: Partial<Asset> = {}) =>
     deletedAt: null,
     bucket: ASSET_BUCKET,
     key: `assets/${crypto.randomUUID()}`,
+    createdAt: new Date().toISOString(),
+    updatedAt: null,
     ...claims,
     ...overrides,
   });

@@ -327,6 +327,8 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
         deletedAt: null,
         bucket: targetBucket.storage.getName(),
         key: destinationKey,
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
         ...args,
       });
     });

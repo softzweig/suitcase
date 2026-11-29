@@ -25,6 +25,8 @@ export const newAsset = (overrides: Partial<Asset> = {}) =>
     mimeType: "image/png",
     bucket: "bucket",
     key: `assets/${crypto.randomUUID()}`,
+    createdAt: new Date().toISOString(),
+    updatedAt: null,
     ...overrides,
   });
 
