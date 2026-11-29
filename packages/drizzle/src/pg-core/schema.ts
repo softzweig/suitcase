@@ -44,6 +44,15 @@ const isoTimestamp = customType<{ data: string; driverData: string }>({
   toDriver: (value) => new Date(value).toISOString(),
 });
 
+/** The instant a timestamp default writes, in the canonical ISO form the contracts use. */
+const now = () => new Date().toISOString();
+
+/**
+ * The insert default of a nullable timestamp: a new row has not been updated yet. Without it
+ * drizzle falls back to the column's update function on insert as well.
+ */
+const neverUpdated = () => sql`null`;
+
 const assets = pgTable(
   "assets",
   {
@@ -59,8 +68,8 @@ const assets = pgTable(
     mimeType: text("mime_type").notNull(),
     bucket: text("bucket").notNull(),
     key: text("key").notNull(),
-    createdAt: isoTimestamp("created_at").notNull(),
-    updatedAt: isoTimestamp("updated_at"),
+    createdAt: isoTimestamp("created_at").notNull().$defaultFn(now),
+    updatedAt: isoTimestamp("updated_at").$defaultFn(neverUpdated).$onUpdateFn(now),
   } satisfies Record<keyof Asset, unknown>,
   (table) => [
     // Content addressing makes the digest the natural key, scoped to the bucket
@@ -88,8 +97,8 @@ const resources = pgTable(
     label: text("label"),
     fileName: text("file_name").notNull(),
     metadata: jsonb("metadata").$type<ResourceMetadata>(),
-    createdAt: isoTimestamp("created_at").notNull(),
-    updatedAt: isoTimestamp("updated_at"),
+    createdAt: isoTimestamp("created_at").notNull().$defaultFn(now),
+    updatedAt: isoTimestamp("updated_at").$defaultFn(neverUpdated).$onUpdateFn(now),
   } satisfies Record<keyof Resource, unknown>,
   (table) => [
     // Reference counting and garbage collection walk from an asset to its
@@ -138,8 +147,8 @@ const uploadSessions = pgTable(
     mimeType: text("mime_type").notNull(),
     fileName: text("file_name").notNull(),
     expiresAt: isoTimestamp("expires_at").notNull(),
-    createdAt: isoTimestamp("created_at").notNull(),
-    updatedAt: isoTimestamp("updated_at"),
+    createdAt: isoTimestamp("created_at").notNull().$defaultFn(now),
+    updatedAt: isoTimestamp("updated_at").$defaultFn(neverUpdated).$onUpdateFn(now),
   } satisfies Record<keyof UploadSession, unknown>,
   (table) => [
     // Expiry only ever sweeps sessions that can still expire, so a partial index

@@ -1,4 +1,3 @@
-import type { EntityInsert } from "@softzweig/spindle-core/repository";
 import {
   Service,
   ServiceError,
@@ -10,6 +9,7 @@ import type {
   ResourceDownload,
   ResourceResolveRequest,
 } from "@softzweig/suitcase-core/contracts";
+import type { SuitcaseInsert } from "../repository.js";
 import type {
   Definition,
   InferDefinitionExecutionContext,
@@ -82,7 +82,7 @@ export class ResourceService<
    *
    * @human
    */
-  createOrResource(data: EntityInsert<Resource>) {
+  createOrResource(data: SuitcaseInsert<Resource>) {
     return this.prepareTransaction(async function (ctx) {
       const definition = findDefinitionResource(this.context.definition.resources, data.kind);
       ServiceError.assertValidInput(

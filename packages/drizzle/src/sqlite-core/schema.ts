@@ -24,6 +24,15 @@ export type UploadSessionRow = typeof uploadSessions.$inferSelect;
  */
 const uuidV4 = () => v4();
 
+/** The instant a timestamp default writes, in the canonical ISO form the contracts use. */
+const now = () => new Date().toISOString();
+
+/**
+ * The insert default of a nullable timestamp: a new row has not been updated yet. Without it
+ * drizzle falls back to the column's update function on insert as well.
+ */
+const neverUpdated = () => sql`null`;
+
 /**
  * SQLite has no uuid column type, so identifiers are `text`, and no `jsonb`, so
  * JSON columns are `text` with drizzle's json mode, which serializes on write and
@@ -52,8 +61,8 @@ const assets = sqliteTable(
     mimeType: text("mime_type").notNull(),
     bucket: text("bucket").notNull(),
     key: text("key").notNull(),
-    createdAt: text("created_at").notNull(),
-    updatedAt: text("updated_at"),
+    createdAt: text("created_at").notNull().$defaultFn(now),
+    updatedAt: text("updated_at").$defaultFn(neverUpdated).$onUpdateFn(now),
   } satisfies Record<keyof Asset, unknown>,
   (table) => [
     // Content addressing makes the digest the natural key, scoped to the bucket
@@ -81,8 +90,8 @@ const resources = sqliteTable(
     label: text("label"),
     fileName: text("file_name").notNull(),
     metadata: text("metadata", { mode: "json" }).$type<ResourceMetadata>(),
-    createdAt: text("created_at").notNull(),
-    updatedAt: text("updated_at"),
+    createdAt: text("created_at").notNull().$defaultFn(now),
+    updatedAt: text("updated_at").$defaultFn(neverUpdated).$onUpdateFn(now),
   } satisfies Record<keyof Resource, unknown>,
   (table) => [
     // Reference counting and garbage collection walk from an asset to its
@@ -132,8 +141,8 @@ const uploadSessions = sqliteTable(
     mimeType: text("mime_type").notNull(),
     fileName: text("file_name").notNull(),
     expiresAt: text("expires_at").notNull(),
-    createdAt: text("created_at").notNull(),
-    updatedAt: text("updated_at"),
+    createdAt: text("created_at").notNull().$defaultFn(now),
+    updatedAt: text("updated_at").$defaultFn(neverUpdated).$onUpdateFn(now),
   } satisfies Record<keyof UploadSession, unknown>,
   (table) => [
     // Expiry only ever sweeps sessions that can still expire, so a partial index

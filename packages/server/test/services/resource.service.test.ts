@@ -349,7 +349,7 @@ describe("ResourceService", () => {
       const { service, repositories } = givenService();
       const row = await givenResource(repositories);
       const delta = { id: row.id, label: "renamed" };
-      const patched = { ...row, label: "renamed" };
+      const patched = { ...row, label: "renamed", updatedAt: expect.any(String) };
 
       await expect(service.update({ execution, delta }).unwrap()).resolves.toEqual(patched);
       expect(onOwnerAuthorize).toHaveBeenCalledWith(
@@ -369,7 +369,10 @@ describe("ResourceService", () => {
       const row = await givenResource(repositories);
       const delta = { id: row.id, kind: "companyDocument" } as ResourceUpdate;
 
-      await expect(service.update({ execution, delta }).unwrap()).resolves.toEqual(row);
+      await expect(service.update({ execution, delta }).unwrap()).resolves.toEqual({
+        ...row,
+        updatedAt: expect.any(String),
+      });
       await expect(repositories.resourceRepo.findById(row.id)).resolves.toMatchObject({
         kind: "userAvatar",
       });

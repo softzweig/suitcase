@@ -294,7 +294,10 @@ describe("AssetService", () => {
 
       await expect(buckets[ASSET_BUCKET].storage.head(asset.key)).resolves.not.toBeNull();
       // The claim is handed back, so the job that runs once the last resource goes can take it.
-      await expect(repositories.assetRepo.findById(asset.id)).resolves.toEqual(asset);
+      await expect(repositories.assetRepo.findById(asset.id)).resolves.toEqual({
+        ...asset,
+        updatedAt: expect.any(String),
+      });
     });
 
     it("finishes a purge a crashed run left claimed", async () => {
@@ -306,7 +309,7 @@ describe("AssetService", () => {
 
       await expect(service.purge({ assetId: claimed.id }).unwrap()).resolves.toEqual({
         purged: true,
-        asset: claimed,
+        asset: { ...claimed, updatedAt: expect.any(String) },
       });
 
       await expect(buckets[ASSET_BUCKET].storage.head(claimed.key)).resolves.toBeNull();
@@ -350,6 +353,7 @@ describe("AssetService", () => {
       await expect(repositories.assetRepo.findById(asset.id)).resolves.toEqual({
         ...asset,
         status: AssetStatus.PURGING,
+        updatedAt: expect.any(String),
       });
     });
 
@@ -467,7 +471,12 @@ describe("AssetService", () => {
 
       const asset = await givenPromotion(service).unwrap();
 
-      expect(asset).toEqual({ ...marked, status: AssetStatus.ACTIVE, deletedAt: null });
+      expect(asset).toEqual({
+        ...marked,
+        status: AssetStatus.ACTIVE,
+        deletedAt: null,
+        updatedAt: expect.any(String),
+      });
       await expect(repositories.assetRepo.findMany({ hashHex: claims.hashHex })).resolves.toEqual([
         asset,
       ]);
@@ -489,7 +498,10 @@ describe("AssetService", () => {
       await expect(service.revive(marked).unwrap()).rejects.toMatchObject({
         code: ServiceErrorCode.PRECONDITION_FAILED,
       });
-      await expect(repositories.assetRepo.findById(marked.id)).resolves.toEqual(marked);
+      await expect(repositories.assetRepo.findById(marked.id)).resolves.toEqual({
+        ...marked,
+        updatedAt: expect.any(String),
+      });
     });
 
     it("refuses to revive an asset a purge claimed", async () => {
