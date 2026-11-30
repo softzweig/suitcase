@@ -264,8 +264,14 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
     ...args
   }: UploadVerificationArgs & {
     destinationBucket: string;
-    /** The key for the target bucket location */
-    destinationKey: string;
+    /**
+     * The key for the target bucket location, or a factory that names it.
+     *
+     * A factory runs only in the branch that copies the upload and inserts the asset. A
+     * deduplicated upload keeps the key the existing asset already has and never calls it, so
+     * naming a destination costs nothing when the bytes are already stored.
+     */
+    destinationKey: string | (() => string | Promise<string>);
   }) {
     return this.prepareNonTransaction(async function (ctx) {
       const targetBucket = await this.getBucket(ctx, destinationBucket);
@@ -315,10 +321,12 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
       }
 
       // No existing asset found, promotion is valid
+      const key = typeof destinationKey === "function" ? await destinationKey() : destinationKey;
+
       await uploadBucket.storage.copy({
         sourceKey: uploadKey,
         destinationBucket: targetBucket.storage,
-        destinationKey,
+        destinationKey: key,
         contentType: object.contentType,
       });
 
@@ -326,7 +334,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
         status: AssetStatus.ACTIVE,
         deletedAt: null,
         bucket: targetBucket.storage.getName(),
-        key: destinationKey,
+        key,
         ...args,
       });
     });

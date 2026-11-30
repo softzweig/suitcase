@@ -48,6 +48,10 @@ Pass the wrapper wherever the bucket config expects a bucket. Uploads, object me
 copies, and deletes go straight to the decorated bucket. Only `createDownloadUrl` is cached, so
 presigned uploads are unaffected.
 
+A prefix predicate works best when a kind names its own destination. A resource definition can set
+`createKey` to place its assets under a known prefix, such as `avatars/${upload.id}`; see
+[Object keys](/suitcase/guides/definitions/#object-keys).
+
 The wrapper caches the signed permission, not the bytes. The object still lives once in the bucket,
 and an edge cache stores copies only as it normally would.
 

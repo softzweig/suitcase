@@ -133,6 +133,31 @@ describe("Suitcase", () => {
     expect(definition.resources.userAvatar.upload.finalize).toBeUndefined();
   });
 
+  it("types the key generator with the kind's owner and execution context", () => {
+    const keyed = Suitcase.withContext<ExecutionContext>().withResources(
+      ({ owner, read, resource }) => {
+        const user = owner({ schema: z.object({ userId: z.string() }), authorize: () => true });
+
+        return {
+          keyed: resource("keyed", {
+            bucket: "assets",
+            owner: user,
+            read: read({ expose: () => true }),
+            createKey: ({ upload, owner: keyOwner, execution }) => {
+              expectTypeOf(upload.id).toEqualTypeOf<string>();
+              expectTypeOf(keyOwner).toEqualTypeOf<{ userId: string }>();
+              expectTypeOf(execution.userId).toEqualTypeOf<string>();
+              return `avatars/${keyOwner.userId}/${upload.id}`;
+            },
+            upload: user.upload({ ownedBy: ({ execution }) => ({ userId: execution.userId }) }),
+          }),
+        };
+      },
+    );
+
+    expect(keyed.resources.keyed.createKey).toBeTypeOf("function");
+  });
+
   it("infers the stored metadata separately from the client claim", () => {
     const metadataDefinition = Suitcase.withContext<ExecutionContext>().withResources(
       ({ owner }) => {

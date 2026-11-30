@@ -2,7 +2,7 @@ import { SpindleErrorCode as ServiceErrorCode } from "@softzweig/spindle-core/re
 import type { Asset } from "@softzweig/suitcase-core";
 import { AssetStatus } from "@softzweig/suitcase-core";
 import { createNoopJobQueue, type JobQueue } from "@softzweig/suitcase-job-queue";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SuitcaseJobs } from "../../src/jobs.js";
 import {
   createMemoryBucketConfig,
@@ -426,7 +426,10 @@ describe("AssetService", () => {
     /** Promotes the uploaded object into the asset bucket, under {@link DESTINATION_KEY}. */
     const givenPromotion = (
       service: AssetService<AssetServiceContext>,
-      overrides: Readonly<{ destinationBucket?: string; destinationKey?: string }> = {},
+      overrides: Readonly<{
+        destinationBucket?: string;
+        destinationKey?: string | (() => string | Promise<string>);
+      }> = {},
     ) =>
       service.promote({
         uploadKey: UPLOAD_KEY,
@@ -445,6 +448,31 @@ describe("AssetService", () => {
       expect(asset).toMatchObject({ bucket: ASSET_BUCKET, key: DESTINATION_KEY, ...claims });
       await expect(buckets[ASSET_BUCKET].storage.head(DESTINATION_KEY)).resolves.not.toBeNull();
       await expect(repositories.assetRepo.findById(asset.id)).resolves.toEqual(asset);
+    });
+
+    it("resolves a destination key factory only when it copies a new asset", async () => {
+      const { service, buckets } = givenService();
+      await givenUploadedObject(buckets);
+      const createKey = vi.fn(() => DESTINATION_KEY);
+
+      const asset = await givenPromotion(service, { destinationKey: createKey }).unwrap();
+
+      expect(createKey).toHaveBeenCalledTimes(1);
+      expect(asset).toMatchObject({ bucket: ASSET_BUCKET, key: DESTINATION_KEY });
+      await expect(buckets[ASSET_BUCKET].storage.head(DESTINATION_KEY)).resolves.not.toBeNull();
+    });
+
+    it("does not call a destination key factory for an asset it already stores", async () => {
+      const { service, buckets, repositories } = givenService();
+      await givenUploadedObject(buckets);
+      const existing = await givenAsset(repositories, buckets);
+      const createKey = vi.fn(() => DESTINATION_KEY);
+
+      const asset = await givenPromotion(service, { destinationKey: createKey }).unwrap();
+
+      expect(createKey).not.toHaveBeenCalled();
+      expect(asset).toEqual(existing);
+      await expect(buckets[ASSET_BUCKET].storage.head(DESTINATION_KEY)).resolves.toBeNull();
     });
 
     it("returns the existing asset instead of copying a duplicate", async () => {
