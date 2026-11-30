@@ -1,5 +1,11 @@
 # @softzweig/suitcase-server
 
+## 1.3.0
+
+### Minor Changes
+
+- [#62](https://github.com/softzweig/suitcase/pull/62) [`28f7534`](https://github.com/softzweig/suitcase/commit/28f75344a72ea5e6dd2a9514456e20d7beedea90) Thanks [@vinznt](https://github.com/vinznt)! - Add `createKey` to resource definitions, so a kind can name where a newly created asset is stored instead of falling back to the upload session's key. The generator receives the upload session, the resolved owner, the execution context, and a transaction view. It runs only when an asset is actually created: a deduplicated upload keeps the key the existing asset already stores, and a stored key is never regenerated. Leading slashes are stripped, so a predictable prefix such as `avatars/` can drive cache predicates like `shouldCache`.
+
 ## 1.2.0
 
 ### Minor Changes
