@@ -25,6 +25,7 @@ import {
   type InferDefinitionResourceKinds,
   type InferDefinitionUploadIntent,
   type ResourceTransactionContext,
+  type SchemaOutput,
 } from "../suitcase.js";
 import type { AssetService, AssetServiceContext } from "./asset.service.js";
 import { ResourceAction } from "./resource.authorizers.js";
@@ -368,7 +369,7 @@ export class UploadService<
         const finalized =
           dedupe.candidate && dedupe.asset
             ? { asset: dedupe.asset, resource: dedupe.candidate, reused: true }
-            : await this.createResourceFor(upload).unwrap();
+            : await this.createResourceFor({ execution, upload }).unwrap();
 
         // Only a resource this attempt created is ours to take back; one that was reused or matched
         // an existing row belongs to whoever created it first, whether the deduplication found it
@@ -428,7 +429,13 @@ export class UploadService<
    * `promote` owns its scope and refuses to run inside one, so this happens outside the session's
    * transaction; the claim taken before it is what keeps two finalizes apart.
    */
-  private createResourceFor(upload: UploadSession) {
+  private createResourceFor({
+    upload,
+    execution,
+  }: Readonly<{
+    upload: UploadSession;
+    execution: InferDefinitionExecutionContext<TCtx["definition"]>;
+  }>) {
     return this.prepareNonTransaction(async (ctx) => {
       const definition = findDefinitionResource(ctx.definition.resources, upload.kind);
       ServiceError.assertFound(definition, "Resource definition for kind not found", {
@@ -436,6 +443,8 @@ export class UploadService<
       });
 
       const uploadKey = await ctx.createUploadKey(upload.id);
+      const createKey = definition.createKey;
+
       const asset = await ctx.assetService
         .promote({
           // Only the claims and the destination: the session carries an `id`, a `status` and a
@@ -446,7 +455,33 @@ export class UploadService<
           size: upload.size,
           uploadKey,
           destinationBucket: definition.bucket,
-          destinationKey: uploadKey,
+          // Named only if the bytes are actually copied: a deduplicated upload keeps the key the
+          // existing asset already stores. @see https://github.com/softzweig/suitcase/issues/52
+          destinationKey: createKey
+            ? async () => {
+                // The session stores the owner as an open record; the kind's schema is what the
+                // hook's type promises, so it is parsed here the way the owner authorizer does.
+                const parsedOwner = definition.owner.schema.safeParse(upload.owner);
+                ServiceError.assertAllowed(
+                  parsedOwner.success,
+                  "Resource owner does not match the kind's owner schema",
+                  { kind: upload.kind },
+                );
+
+                const key = UploadService.normalizeDestinationKey(
+                  await createKey({
+                    upload,
+                    owner: parsedOwner.data as SchemaOutput<typeof definition.owner.schema>,
+                    execution,
+                    transaction: this.hookTransaction(ctx),
+                  }),
+                );
+
+                ServiceError.assert(key.length > 0, "Resource key is empty", { kind: upload.kind });
+
+                return key;
+              }
+            : uploadKey,
         })
         .unwrap();
 
@@ -463,6 +498,17 @@ export class UploadService<
 
       return { asset, resource, reused: !created };
     });
+  }
+
+  /**
+   * A destination key is relative to the bucket root. The leading slash an author may write is
+   * dropped here, so `"/avatars/1"` and `"avatars/1"` name the same object and cache predicates
+   * such as `key.startsWith("avatars/")` see the prefix they expect.
+   *
+   * @see https://github.com/softzweig/suitcase/issues/52
+   */
+  private static normalizeDestinationKey(key: string): string {
+    return key.replace(/^\/+/, "");
   }
 
   /**

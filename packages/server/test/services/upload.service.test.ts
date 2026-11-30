@@ -37,6 +37,7 @@ const claims = {
 const onAuthorize = vi.fn((): boolean => true);
 const onAccept = vi.fn((): boolean => true);
 const onFinalize = vi.fn();
+const onCreateKey = vi.fn(async (uploadId: string) => `avatars/${uploadId}`);
 const onDecorate = vi.fn(
   async ({ metadata, owner }: { metadata: { source: string } | null; owner: { userId: string } }) =>
     ({ ...metadata, ownerId: owner.userId }) as Record<string, unknown>,
@@ -119,6 +120,20 @@ const createDefinition = (buckets: ReturnType<typeof createBuckets>): Definition
         bucket: ASSET_BUCKET,
         owner: user,
         read: read({ expose: () => true }),
+        upload: user.upload({ ownedBy: onResolveUser, finalize: onFinalize }),
+      }),
+      keyedAvatar: resource("keyedAvatar", {
+        bucket: ASSET_BUCKET,
+        owner: user,
+        read: read({ expose: () => true }),
+        createKey: ({ upload }) => onCreateKey(upload.id),
+        upload: user.upload({ ownedBy: onResolveUser, finalize: onFinalize }),
+      }),
+      slashAvatar: resource("slashAvatar", {
+        bucket: ASSET_BUCKET,
+        owner: user,
+        read: read({ expose: () => true }),
+        createKey: ({ upload }) => `/avatars/${upload.id}`,
         upload: user.upload({ ownedBy: onResolveUser, finalize: onFinalize }),
       }),
       companyDocument: resource({
@@ -293,6 +308,7 @@ beforeEach(() => {
   onAuthorize.mockClear().mockReturnValue(true);
   onAccept.mockClear().mockReturnValue(true);
   onFinalize.mockReset(); // The hook has no default, so a rejecting test must not leak into the next.
+  onCreateKey.mockClear();
   onDecorate.mockClear();
   onDecorateServer.mockClear();
   onResolveUser.mockClear();
@@ -793,6 +809,54 @@ describe("UploadService", () => {
       expect(given.jobs.enqueued).toEqual([
         { name: "uploads.purge", payload: { key: `uploads/${session.id}` } },
       ]);
+    });
+
+    it("stores the asset under the key the kind generates", async () => {
+      const given = givenService();
+      const session = await givenSession(given, { kind: "keyedAvatar" });
+      await givenUploadedObject(given, `uploads/${session.id}`);
+
+      await finalizeUpload(given, session.id).unwrap();
+
+      const [asset] = await given.repositories.assetRepo.findMany({ bucket: ASSET_BUCKET });
+      expect(asset).toMatchObject({ key: `avatars/${session.id}` });
+      expect(onCreateKey).toHaveBeenCalledWith(session.id);
+      await expect(
+        given.buckets[ASSET_BUCKET].storage.head(`avatars/${session.id}`),
+      ).resolves.not.toBeNull();
+
+      // Cleanup still names the upload bucket's own key, not the destination.
+      expect(given.jobs.enqueued).toEqual([
+        { name: "uploads.purge", payload: { key: `uploads/${session.id}` } },
+      ]);
+    });
+
+    it("keeps the key an existing asset already stores instead of generating a new one", async () => {
+      const given = givenService();
+      const existing = await givenAsset(given, { key: "existing/cat.png" });
+      const session = await givenSession(given, { kind: "keyedAvatar" });
+      await givenUploadedObject(given, `uploads/${session.id}`);
+
+      await finalizeUpload(given, session.id, { type: "auto" }).unwrap();
+
+      expect(onCreateKey).not.toHaveBeenCalled();
+      await expect(given.repositories.assetRepo.findById(existing.id)).resolves.toMatchObject({
+        key: "existing/cat.png",
+      });
+    });
+
+    it("strips a leading slash from a generated key", async () => {
+      const given = givenService();
+      const session = await givenSession(given, { kind: "slashAvatar" });
+      await givenUploadedObject(given, `uploads/${session.id}`);
+
+      await finalizeUpload(given, session.id).unwrap();
+
+      const [asset] = await given.repositories.assetRepo.findMany({ bucket: ASSET_BUCKET });
+      expect(asset).toMatchObject({ key: `avatars/${session.id}` });
+      await expect(
+        given.buckets[ASSET_BUCKET].storage.head(`avatars/${session.id}`),
+      ).resolves.not.toBeNull();
     });
 
     it("uses the configured upload key when queuing cleanup", async () => {

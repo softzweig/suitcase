@@ -1,5 +1,5 @@
 import type { AuthorizationVerdict } from "@softzweig/spindle-core/service";
-import type { Asset, Resource, ResourceMetadata } from "@softzweig/suitcase-core";
+import type { Asset, Resource, ResourceMetadata, UploadSession } from "@softzweig/suitcase-core";
 import type { UploadClaims } from "@softzweig/suitcase-core/contracts";
 import type { ByteSizeOperand } from "@softzweig/suitcase-core/utils";
 import type z from "zod";
@@ -184,6 +184,28 @@ export type ResourceFinalizeArgs<
 }>;
 
 /**
+ * What a kind's key generator reads when an upload is about to become a new asset.
+ *
+ * The generated key is stored on the asset once, so this runs only when an asset is actually
+ * created. An upload that reuses an existing asset keeps the key that asset already has.
+ */
+export type ResourceKeyArgs<TServerContext = never, TOwner = never> = Readonly<{
+  /** The upload session whose bytes are being promoted. Its `id` is unique per upload. */
+  upload: UploadSession;
+  /** The owner the resource will belong to, already resolved by `ownedBy`. */
+  owner: TOwner;
+  /** The execution context the upload runs under. */
+  execution: Readonly<TServerContext>;
+  /** A transactional view of the backend, for a key that depends on stored rows. */
+  transaction: Readonly<ResourceTransactionContext>;
+}>;
+
+/** Names where a newly created asset is stored, relative to the kind's bucket. */
+export type ResourceKeyFactory<TServerContext = never, TOwner = never> = (
+  args: ResourceKeyArgs<TServerContext, TOwner>,
+) => string | Promise<string>;
+
+/**
  * What an upload must satisfy: limits, and how its owner is decided. The owner never comes from the
  * client directly, only from what the server knows about the request through `ownedBy`.
  */
@@ -330,6 +352,18 @@ export type ResourceDefinition<
   read: TRead;
   /** How an upload into this kind is resolved. Omit it if the kind is never uploaded. */
   upload?: TUpload;
+  /**
+   * Names where a new asset is stored in `bucket`, instead of the upload session's own key.
+   *
+   * Called once per created asset. A deduplicated upload keeps the existing asset's key, and the
+   * stored key is never regenerated. Leading slashes are stripped, so the key stays relative to the
+   * bucket root and cache predicates such as `key.startsWith("avatars/")` keep working.
+   *
+   * @see {@link https://softzweig.github.io/suitcase/guides/definitions/#object-keys | Object keys (docs)}
+   * @see https://github.com/softzweig/suitcase/issues/52
+   * @human
+   */
+  createKey?: ResourceKeyFactory<TServerContext, SchemaOutput<TOwner["schema"]>>;
 }>;
 
 /**

@@ -117,6 +117,37 @@ The single-argument form names the kind after its map key. The two-argument form
 kind is also `userAvatar`, while
 `avatar: resource("userAvatar", definition)` stores `userAvatar` under the local key `avatar`.
 
+### Object keys
+
+A new asset is stored under the upload session's own key by default. A kind can name its
+destination instead, relative to the kind's bucket:
+
+```ts title="suitcase/definition.ts" {5}
+userAvatar: resource("userAvatar", {
+  bucket: "userAvatars",
+  owner: userOwner,
+  read: read({ expose: () => true }),
+  createKey: ({ upload, owner }) => `avatars/${owner.userId}/${upload.id}`,
+  upload: userOwner.upload({
+    mimeTypes: ["image/png", "image/jpeg"],
+    maxSize: "5 MB",
+    ownedBy: ({ execution }) => ({ userId: execution.userId }),
+  }),
+}),
+```
+
+`createKey` runs once, when an asset is actually created. A deduplicated upload keeps the key the
+existing asset already stores, and a stored key is never regenerated. Leading slashes are stripped,
+so `/avatars/1` and `avatars/1` name the same object and the key stays relative to the bucket root.
+
+The hook receives the upload session (`upload`), the resolved `owner`, the request `execution`, and
+a `transaction` view for any lookup the name depends on. Use the session's id, hash, file name, or
+metadata to build a stable, unique path.
+
+A predictable prefix also makes cached downloads cheap: a `shouldCache` predicate such as
+`({ key }) => key.startsWith("avatars/")` only caches the kinds that put their objects there. See
+[Cached download URLs](/suitcase/guides/cached-downloads/).
+
 ## Reads
 
 An open read decides for the whole kind:
