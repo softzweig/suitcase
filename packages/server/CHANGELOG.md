@@ -1,5 +1,19 @@
 # @softzweig/suitcase-server
 
+## 1.2.0
+
+### Minor Changes
+
+- [`257d274`](https://github.com/softzweig/suitcase/commit/257d27416fc05f7f8f0ee6e223af487db7b0067a) Thanks [@vinznt](https://github.com/vinznt)! - Move the Spindle peers onto one release family. `@softzweig/spindle-core` and
+  `@softzweig/spindle-drizzle` are now `^0.1.2` and `^0.1.3`, and the optional
+  `@softzweig/spindle-memory` peer of `@softzweig/suitcase-server` is `^0.2.1`: memory 0.1.x expects
+  core 0.1.1, which no longer matches.
+
+### Patch Changes
+
+- Updated dependencies [[`257d274`](https://github.com/softzweig/suitcase/commit/257d27416fc05f7f8f0ee6e223af487db7b0067a)]:
+  - @softzweig/suitcase-core@1.1.1
+
 ## 1.1.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@softzweig/suitcase-core",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "The core package of @softzweig/suitcase containing the primary minimal contracts, definitions and helpers.",
   "license": "MIT",
   "repository": {
