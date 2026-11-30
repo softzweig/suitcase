@@ -63,6 +63,14 @@ pnpm docs:build
 Integration tests use local PGlite and SQLite databases. They do not need external services or
 credentials.
 
+## Dependency updates
+
+Versions live in the pnpm catalog in `pnpm-workspace.yaml`, so a dependency is bumped in one place.
+
+`@softzweig/spindle-*` ships core and its adapters as one family: a new core minor moves the
+adapters with it, while a core patch can move on its own. The packages peer on each other with
+ranges, so `pnpm install` only complains when a bump was applied to half of the family.
+
 ## Tests and changesets
 
 - Add or update tests for behavior changes and bug fixes.

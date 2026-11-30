@@ -42,9 +42,9 @@
     "p-queue": "^10.0.0"
   },
   "devDependencies": {
-    "@softzweig/suitcase-client": "workspace:*",
-    "@softzweig/suitcase-core": "workspace:*",
-    "@softzweig/suitcase-typescript-config": "workspace:*",
+    "@softzweig/suitcase-client": "workspace:^",
+    "@softzweig/suitcase-core": "workspace:^",
+    "@softzweig/suitcase-typescript-config": "workspace:^",
     "typescript": "catalog:"
   }
 }

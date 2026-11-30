@@ -3,13 +3,20 @@ packages:
   - examples/*
   - apps/*
 
+# Spindle core and its adapters are released together, so a half-applied bump has to fail the
+# install instead of only warning about it.
+strictPeerDependencies: true
+
 catalog:
   "@electric-sql/pglite": 0.5.16
   "@libsql/client": 0.18.0
   "@noble/hashes": 2.4.0
-  "@softzweig/spindle-core": ^0.1.1
-  "@softzweig/spindle-drizzle": ^0.1.1
-  "@softzweig/spindle-memory": ^0.1.1
+  # Spindle core and its adapters ship as one family: their peers are ranges, so a core patch can
+  # move alone while a new minor moves all three.
+  "@softzweig/spindle-core": ^0.1.2
+  "@softzweig/spindle-drizzle": ^0.1.3
+  "@softzweig/spindle-memory": ^0.2.1
+  # Types follow the Node versions the repo runs and CI exercises, not the newest release.
   "@types/node": ^22.20.5
   drizzle-kit: 0.31.11
   drizzle-orm: ^0.45.4

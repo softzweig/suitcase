@@ -12,7 +12,7 @@ type RowFilter = EntityFilter<Row, never>;
 
 /** A repository over an in-memory array, recording every query it receives. */
 const createRepository = (rows: readonly Row[]) => {
-  const queries: RowFilter[] = [];
+  const queries: (RowFilter & { limit?: number })[] = [];
 
   class RowRepository extends AbstractRepository<Row, RepositoryContext, RowFilter> {
     constructor() {
@@ -101,12 +101,12 @@ describe("AbstractRepository", () => {
     expect(queries).toEqual([]);
   });
 
-  it("asks the backend for ids through the filter", async () => {
+  it("asks the backend for one row through the id filter", async () => {
     const { repository, queries } = createRepository(rows);
 
     await repository.findById("a_1");
 
-    expect(queries).toEqual([{ id: ["a_1"] }]);
+    expect(queries).toEqual([{ id: ["a_1"], limit: 1 }]);
   });
 
   it("returns null when findOne matches nothing", async () => {

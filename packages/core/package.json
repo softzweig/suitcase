@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "@softzweig/spindle-core": "catalog:",
-    "@softzweig/suitcase-typescript-config": "workspace:*",
+    "@softzweig/suitcase-typescript-config": "workspace:^",
     "typescript": "catalog:",
     "zod": "catalog:"
   }

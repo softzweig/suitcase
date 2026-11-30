@@ -40,8 +40,8 @@
   },
   "devDependencies": {
     "@softzweig/spindle-core": "catalog:",
-    "@softzweig/suitcase-core": "workspace:*",
-    "@softzweig/suitcase-typescript-config": "workspace:*",
+    "@softzweig/suitcase-core": "workspace:^",
+    "@softzweig/suitcase-typescript-config": "workspace:^",
     "typescript": "catalog:"
   }
 }

@@ -74,9 +74,9 @@
   "devDependencies": {
     "@softzweig/spindle-core": "catalog:",
     "@softzweig/spindle-memory": "catalog:",
-    "@softzweig/suitcase-core": "workspace:*",
-    "@softzweig/suitcase-job-queue": "workspace:*",
-    "@softzweig/suitcase-typescript-config": "workspace:*",
+    "@softzweig/suitcase-core": "workspace:^",
+    "@softzweig/suitcase-job-queue": "workspace:^",
+    "@softzweig/suitcase-typescript-config": "workspace:^",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:"

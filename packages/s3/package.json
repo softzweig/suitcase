@@ -43,9 +43,9 @@
     "@aws-sdk/s3-request-presigner": "^3.1166.0"
   },
   "devDependencies": {
-    "@softzweig/suitcase-core": "workspace:*",
-    "@softzweig/suitcase-server": "workspace:*",
-    "@softzweig/suitcase-typescript-config": "workspace:*",
+    "@softzweig/suitcase-core": "workspace:^",
+    "@softzweig/suitcase-server": "workspace:^",
+    "@softzweig/suitcase-typescript-config": "workspace:^",
     "@types/node": "catalog:",
     "testcontainers": "catalog:",
     "typescript": "catalog:"
