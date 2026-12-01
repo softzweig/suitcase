@@ -6,13 +6,10 @@ import { AssetStatus } from "@softzweig/suitcase-core";
 import { createNoopJobQueue, type JobQueue } from "@softzweig/suitcase-job-queue";
 import { beforeEach, describe, expect, it, test, vi } from "vitest";
 import z from "zod";
+import { ResourceAction, type ResourceReadAuthorization } from "../../src/authorizers.js";
 import type { SuitcaseJobs } from "../../src/jobs.js";
 import { createMemoryBucketConfig, createMemoryRepositories } from "../../src/memory/index.js";
 import { AssetService, type AssetServiceContext } from "../../src/services/asset.service.js";
-import {
-  ResourceAction,
-  type ResourceReadAuthorization,
-} from "../../src/services/resource.authorizers.js";
 import { ResourceService, type ResourceUpdate } from "../../src/services/resource.service.js";
 import { toServiceFailure } from "../../src/services/service.result.js";
 import type { SuitcaseBuckets } from "../../src/storage/storage.buckets.js";

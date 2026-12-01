@@ -15,6 +15,7 @@ import {
 import type { UploadClaims } from "@softzweig/suitcase-core/contracts";
 import { ByteSize } from "@softzweig/suitcase-core/utils";
 import type { JobQueue } from "@softzweig/suitcase-job-queue";
+import { ResourceAction } from "../authorizers.js";
 import type { SuitcaseJobs } from "../jobs.js";
 import { UploadCleanupPolicy } from "../storage/storage.bucket.js";
 import { DEFAULT_UPLOAD_CLEANUP_POLICY, UPLOAD_BUCKET_KEY } from "../storage/storage.buckets.js";
@@ -28,7 +29,6 @@ import {
   type SchemaOutput,
 } from "../suitcase.js";
 import type { AssetService, AssetServiceContext } from "./asset.service.js";
-import { ResourceAction } from "./resource.authorizers.js";
 import { decorateResourceMetadata, parseResourceMetadata } from "./resource.metadata.js";
 import type { ResourceService } from "./resource.service.js";
 import type { SuitcaseServiceContext } from "./service.js";

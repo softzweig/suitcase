@@ -16,7 +16,7 @@ serve. For a private S3 bucket, that is the recommended setup.
 
 ```ts {7-16,23-27}
 import Redis from "ioredis";
-import { CachedDownloadStorageBucket } from "@softzweig/suitcase-server";
+import { CachedDownloadStorageBucket } from "@softzweig/suitcase-server/storage";
 import { S3StorageBucket, createS3Client } from "@softzweig/suitcase-s3";
 
 const redis = new Redis(process.env.REDIS_URL!);

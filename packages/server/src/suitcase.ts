@@ -9,11 +9,12 @@ import type {
   ResourceOwnerAuthorizer,
   ResourceReadAuthorization,
   ResourceVerifyClaim,
-} from "./services/resource.authorizers.js";
-import type { ResourceService, ResourceServiceContext } from "./services/resource.service.js";
+} from "./authorizers.js";
+import type { ResourceService } from "./services/resource.service.js";
+import type { SuitcaseServiceContext } from "./services/service.js";
 import type { SuitcaseBuckets, UPLOAD_BUCKET_KEY } from "./storage/storage.buckets.js";
 
-export type ResourceTransactionContext = ResourceServiceContext & {
+export type ResourceTransactionContext = SuitcaseServiceContext & {
   resourceService: ResourceService;
 };
 

@@ -1,6 +1,7 @@
 import { createS3Client, S3StorageBucket } from "@softzweig/suitcase-s3";
 import type { InferSuitcaseClient } from "@softzweig/suitcase-server";
-import { BucketAccessPolicy, type BucketConfig, Suitcase } from "@softzweig/suitcase-server";
+import { Suitcase } from "@softzweig/suitcase-server";
+import { BucketAccessPolicy, type BucketConfig } from "@softzweig/suitcase-server/storage";
 import { z } from "zod";
 import { ASSETS_BUCKET, S3_ENDPOINT, UPLOADS_BUCKET } from "../s3";
 
