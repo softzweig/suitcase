@@ -12,8 +12,9 @@ bucket and repository adapters for S3 and your database when you are ready.
 ```ts {23,28}
 // suitcase/definition.ts
 import { z } from "zod";
-import { BucketAccessPolicy, Suitcase } from "@softzweig/suitcase-server";
+import { Suitcase } from "@softzweig/suitcase-server";
 import { createMemoryBucketConfig } from "@softzweig/suitcase-server/memory";
+import { BucketAccessPolicy } from "@softzweig/suitcase-server/storage";
 import type { InferSuitcaseClient } from "@softzweig/suitcase-server";
 
 export const definition = Suitcase.withBuckets({

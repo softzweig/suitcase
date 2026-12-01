@@ -43,6 +43,11 @@
       "types": "./dist/services/index.d.ts",
       "import": "./dist/services/index.js",
       "default": "./dist/services/index.js"
+    },
+    "./api": {
+      "types": "./dist/api/index.d.ts",
+      "import": "./dist/api/index.js",
+      "default": "./dist/api/index.js"
     }
   },
   "scripts": {

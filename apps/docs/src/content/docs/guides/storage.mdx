@@ -72,6 +72,8 @@ mapping.
 ## Access policy
 
 ```ts
+import { BucketAccessPolicy } from "@softzweig/suitcase-server/storage";
+
 const config = {
   access: BucketAccessPolicy.PRIVATE,
   storage: bucket,
@@ -92,7 +94,7 @@ import {
   BucketAccessPolicy,
   UploadCleanupPolicy,
   type UploadBucketConfig,
-} from "@softzweig/suitcase-server";
+} from "@softzweig/suitcase-server/storage";
 
 const upload: UploadBucketConfig = {
   access: BucketAccessPolicy.PRIVATE,

@@ -1,1 +1,5 @@
-export { createHttpTransport, type HttpTransportOptions } from "./transport.js";
+export {
+  createHttpTransport,
+  type HttpTransportConfigure,
+  type HttpTransportOptions,
+} from "./transport.js";

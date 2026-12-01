@@ -1,7 +1,7 @@
 import type { TransactionalContext } from "@softzweig/spindle-core/transactional";
 import type { JobHandlers, JobQueue } from "@softzweig/suitcase-job-queue";
 import { createNoopJobQueue } from "@softzweig/suitcase-job-queue";
-import { createSuitcaseServerApi } from "./api/index.js";
+import { createSuitcaseServerApi, type SuitcaseServerApi } from "./api/server-api.js";
 import { createJobHandlers, type SuitcaseJobs } from "./jobs.js";
 import type { SuitcaseRepositories } from "./repository.js";
 import { AssetService, type AssetServiceContext } from "./services/asset.service.js";
@@ -39,6 +39,22 @@ export interface ServerAdapters {
 const defaultUploadKey = (uploadId: string) => `uploads/${uploadId}`;
 
 /**
+ * What `createSuitcaseServer` hands back: the services the server owns, and the api an execution
+ * binds. Declared here so consumers can name it instead of inferring the service instances.
+ */
+export interface SuitcaseServer<TDefinition extends AnyDefinition> {
+  readonly definition: TDefinition;
+  readonly assets: AssetService<AssetServiceContext<TDefinition>>;
+  readonly resources: ResourceService<TDefinition, ResourceServiceContext<TDefinition>>;
+  readonly uploads: UploadService<TDefinition, UploadServiceContext<TDefinition>>;
+  readonly usage: UsageService<TDefinition>;
+  readonly jobs: JobQueue<SuitcaseJobs>;
+  forExecution(
+    context: InferDefinitionSuppliedContext<TDefinition>,
+  ): SuitcaseServerApi<TDefinition>;
+}
+
+/**
  * Wires a definition's services into one cohesive server API.
  *
  * The services are typed off the definition, so `kind`, owner payloads, intents and read claims
@@ -53,7 +69,7 @@ const defaultUploadKey = (uploadId: string) => `uploads/${uploadId}`;
 export function createSuitcaseServer<TDefinition extends AnyDefinition>(
   definition: TDefinition,
   adapters: ServerAdapters,
-) {
+): SuitcaseServer<TDefinition> {
   const {
     repositories,
     transaction,

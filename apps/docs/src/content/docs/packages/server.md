@@ -85,10 +85,14 @@ instances, and no production-shaped guarantees.
 
 ## Subpaths
 
-| Import                       | Contents                                   |
-| ---------------------------- | ------------------------------------------ |
-| `@softzweig/suitcase-server` | Definition builder, server, ports, jobs    |
-| `.../storage`                | Bucket port, access policy, storage errors |
-| `.../repository`             | Repository contracts                       |
-| `.../services`               | Service classes and the failure converter  |
-| `.../memory`                 | In-memory bucket, stores and repositories  |
+| Import                       | Contents                                           |
+| ---------------------------- | -------------------------------------------------- |
+| `@softzweig/suitcase-server` | Definition builder, server, jobs, authorizer types |
+| `.../storage`                | Bucket port, access policy, storage errors         |
+| `.../repository`             | Repository contracts                               |
+| `.../services`               | Service classes and the failure converter          |
+| `.../api`                    | Server API classes and the execution type          |
+| `.../memory`                 | In-memory bucket, stores and repositories          |
+
+The root also exports `SuitcaseServer`, `SuitcaseServerApi` and the `withResources` authorizer
+types. Import service, API and storage values from their subpaths.

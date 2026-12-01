@@ -9,6 +9,13 @@ import type {
   ResourceDownload,
   ResourceResolveRequest,
 } from "@softzweig/suitcase-core/contracts";
+import {
+  ResourceAction,
+  type ResourceExpose,
+  type ResourceMutationPayload,
+  type ResourceOwnerAuthorizationPayload,
+  type ResourceVerifyClaim,
+} from "../authorizers.js";
 import type { SuitcaseInsert } from "../repository.js";
 import type {
   Definition,
@@ -19,13 +26,6 @@ import type {
 } from "../suitcase.js";
 import { findDefinitionResource } from "../suitcase.js";
 import type { AssetService, AssetServiceContext } from "./asset.service.js";
-import {
-  ResourceAction,
-  type ResourceExpose,
-  type ResourceMutationPayload,
-  type ResourceOwnerAuthorizationPayload,
-  type ResourceVerifyClaim,
-} from "./resource.authorizers.js";
 import { decorateResourceMetadata, parseResourceMetadata } from "./resource.metadata.js";
 import type { SuitcaseServiceContext } from "./service.js";
 import { toServiceFailure } from "./service.result.js";
@@ -411,9 +411,9 @@ export class ResourceService<
         // The definition erases each kind's claim and scope types, so the hooks are viewed at
         // their loosest shape here; the values handed over were validated just above.
         const verify = read.verify as
-          | ResourceVerifyClaim<unknown, unknown, unknown, ResourceServiceContext>
+          | ResourceVerifyClaim<unknown, unknown, unknown, ResourceTransactionContext>
           | undefined;
-        const expose = read.expose as ResourceExpose<unknown, unknown, ResourceServiceContext>;
+        const expose = read.expose as ResourceExpose<unknown, unknown, ResourceTransactionContext>;
 
         // What the caller claimed becomes a scope only by passing `verify`; `expose` never
         // sees the claim itself, so it cannot work from something unverified.

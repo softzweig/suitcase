@@ -5,6 +5,7 @@ import {
 } from "@softzweig/spindle-core/service";
 import { type ResourceOwner, UploadStatus } from "@softzweig/suitcase-core";
 import type { SuitcaseKindUsage, SuitcaseTotalUsage } from "@softzweig/suitcase-core/contracts";
+import { ResourceAction } from "../authorizers.js";
 import type {
   Definition,
   InferDefinitionExecutionContext,
@@ -13,7 +14,6 @@ import type {
   SchemaOutput,
 } from "../suitcase.js";
 import { findDefinitionResource } from "../suitcase.js";
-import { ResourceAction } from "./resource.authorizers.js";
 import type { ResourceService } from "./resource.service.js";
 import type { SuitcaseServiceContext } from "./service.js";
 
