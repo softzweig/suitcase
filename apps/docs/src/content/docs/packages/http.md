@@ -60,6 +60,7 @@ export const POST = handler;
 | `forbidden`           | 403    | As above                                 |
 | `conflict`            | 409    | As above                                 |
 | `precondition_failed` | 412    | As above                                 |
+| `limited`             | 429    | As above                                 |
 | `unavailable`         | 503    | As above                                 |
 | `unknown`             | 500    | As above, message kept opaque            |
 

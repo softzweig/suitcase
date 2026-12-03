@@ -29,12 +29,12 @@ aggregate Suitcase's usage endpoints read, and pages by the row id unless a
 paging specification says otherwise.
 
 ```ts
-import type { EntityFilter, EntityInsert } from "@softzweig/spindle-core/repository";
-import { AbstractDrizzleRepository } from "@softzweig/suitcase-drizzle";
+import type { EntityInsert } from "@softzweig/spindle-core/repository";
+import { AbstractDrizzleRepository, type DrizzleEntityFilter } from "@softzweig/suitcase-drizzle";
 import type { DrizzleDatabase } from "@softzweig/spindle-drizzle";
 import { assets } from "./schema.js";
 
-type AssetFilter = EntityFilter<Asset, SQL>;
+type AssetFilter = DrizzleEntityFilter<Asset>;
 
 export class AssetRepository extends AbstractDrizzleRepository<typeof assets, Asset, AssetFilter> {
   constructor(db: DrizzleDatabase) {
@@ -80,3 +80,24 @@ Filter keys are entity property names and are resolved through the table's
 columns. A scalar becomes `=`, an array becomes `in (...)`, `null` becomes
 `is null`, and an unknown property throws a `TypeError` instead of silently
 widening the query.
+
+A value may also be an operator condition, which compares the property instead of
+matching it. `DrizzleEntityFilter` is the filter type that admits them, the
+Drizzle extension of Spindle's `EntityFilter`:
+
+```ts
+import { between, ilike, isNotNull } from "@softzweig/spindle-drizzle";
+
+await assets.findMany({
+  key: ilike("%.png"),
+  size: between(1, 10),
+  note: isNotNull(),
+});
+```
+
+The helpers are Spindle's own (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `between`,
+`notBetween`, `like`, `notLike`, `ilike`, `notIlike`, `oneOf`, `noneOf`,
+`isNotNull`) and wrap drizzle's operators, so the emitted clause is the driver's.
+`ilike` and `notIlike` are Postgres only; SQLite rejects them and its `like` is
+already case insensitive for ASCII. Conditions work wherever a filter does,
+reads and writes alike.

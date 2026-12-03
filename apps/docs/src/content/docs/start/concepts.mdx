@@ -156,6 +156,7 @@ details }`. The HTTP transport maps those codes onto status codes and turns a re
 | `forbidden`           | 403  | The authorizer refused                       |
 | `conflict`            | 409  | The state changed under the caller           |
 | `precondition_failed` | 412  | A limit or expectation failed                |
+| `limited`             | 429  | A rate limit or quota refused the call       |
 | `unavailable`         | 503  | A dependency is unavailable                  |
 | `unknown`             | 500  | Opaque failure                               |
 

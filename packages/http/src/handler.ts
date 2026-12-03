@@ -98,6 +98,7 @@ const STATUS_CODES = Object.freeze<Readonly<Record<SpindleErrorCode, number>>>({
   [SpindleErrorCode.FORBIDDEN]: 403,
   [SpindleErrorCode.CONFLICT]: 409,
   [SpindleErrorCode.PRECONDITION_FAILED]: 412,
+  [SpindleErrorCode.LIMITED]: 429,
   [SpindleErrorCode.UNAVAILABLE]: 503,
   [SpindleErrorCode.UNKNOWN]: 500,
 });

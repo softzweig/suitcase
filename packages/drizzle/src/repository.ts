@@ -1,11 +1,24 @@
 import type { EntityFilter } from "@softzweig/spindle-core/repository";
 import {
   type DrizzleDatabase,
+  type DrizzleFilterValue,
   pagingById,
   AbstractDrizzleRepository as SpindleDrizzleRepository,
 } from "@softzweig/spindle-drizzle";
 import type { SuitcaseDto } from "@softzweig/suitcase-server/repository";
 import { type Column, type SQL, sql, type Table } from "drizzle-orm";
+
+/**
+ * A Suitcase filter as the drizzle bindings read it: the entity's own properties, plus the
+ * operator conditions (`ilike`, ranges and comparisons) the drizzle adapter adds on top of
+ * plain equality.
+ *
+ * @human
+ */
+export type DrizzleEntityFilter<TEntity extends SuitcaseDto> = EntityFilter<
+  TEntity,
+  DrizzleFilterValue
+>;
 
 /**
  * The builder an aggregate reads: drizzle's own, narrowed to the two chain steps a usage answer
@@ -34,7 +47,7 @@ type ProjectingSelect = (projection: Record<string, SQL | Column>) => {
 export abstract class AbstractDrizzleRepository<
   TTable extends Table,
   TType extends SuitcaseDto,
-  TFilter extends EntityFilter<TType, SQL> = EntityFilter<TType, SQL>,
+  TFilter extends DrizzleEntityFilter<TType> = DrizzleEntityFilter<TType>,
 > extends SpindleDrizzleRepository<TTable, TType, TFilter> {
   constructor(db: DrizzleDatabase, table: TTable) {
     super(db, table, pagingById<TType>(table));

@@ -1,4 +1,4 @@
-import type { EntityFilter, EntityInsert } from "@softzweig/spindle-core/repository";
+import type { EntityInsert } from "@softzweig/spindle-core/repository";
 import type { DrizzleDatabase } from "@softzweig/spindle-drizzle";
 import type { Resource, UploadSession } from "@softzweig/suitcase-core";
 import type {
@@ -6,10 +6,10 @@ import type {
   SuitcaseUploadUsage,
 } from "@softzweig/suitcase-core/contracts";
 import type { SuitcaseDto } from "@softzweig/suitcase-server/repository";
-import type { InferInsertModel, InferSelectModel, SQL } from "drizzle-orm";
+import type { InferInsertModel, InferSelectModel } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { AbstractDrizzleRepository } from "../repository.js";
+import { AbstractDrizzleRepository, type DrizzleEntityFilter } from "../repository.js";
 import { tables } from "./schema.js";
 
 /**
@@ -20,7 +20,7 @@ import { tables } from "./schema.js";
 export class SqliteRepository<
   TType extends SuitcaseDto,
   TTable extends SQLiteTable,
-  TFilter extends EntityFilter<TType, SQL> = EntityFilter<TType, SQL>,
+  TFilter extends DrizzleEntityFilter<TType> = DrizzleEntityFilter<TType>,
 > extends AbstractDrizzleRepository<TTable, TType, TFilter> {
   static of<TTable extends SQLiteTable>(db: DrizzleDatabase, table: TTable) {
     return new SqliteRepository<SuitcaseDto & InferSelectModel<TTable>, TTable>(db, table);
@@ -47,13 +47,13 @@ export class SqliteRepository<
 export class SqliteResourceRepository extends SqliteRepository<
   Resource,
   typeof tables.resources,
-  EntityFilter<Resource, SQL>
+  DrizzleEntityFilter<Resource>
 > {
   constructor(db: DrizzleDatabase) {
     super(db, tables.resources);
   }
 
-  async aggregateUsage(filter: EntityFilter<Resource, SQL>): Promise<SuitcaseResourceUsage> {
+  async aggregateUsage(filter: DrizzleEntityFilter<Resource>): Promise<SuitcaseResourceUsage> {
     const { count, size } = await this.aggregateSum(filter, {
       column: tables.assets.size,
       join: { on: eq(this.table.assetId, tables.assets.id), table: tables.assets },
@@ -67,13 +67,13 @@ export class SqliteResourceRepository extends SqliteRepository<
 export class SqliteUploadSessionRepository extends SqliteRepository<
   UploadSession,
   typeof tables.uploadSessions,
-  EntityFilter<UploadSession, SQL>
+  DrizzleEntityFilter<UploadSession>
 > {
   constructor(db: DrizzleDatabase) {
     super(db, tables.uploadSessions);
   }
 
-  async aggregateUsage(filter: EntityFilter<UploadSession, SQL>): Promise<SuitcaseUploadUsage> {
+  async aggregateUsage(filter: DrizzleEntityFilter<UploadSession>): Promise<SuitcaseUploadUsage> {
     const { count, size } = await this.aggregateSum(filter, {
       column: this.table.size,
     });

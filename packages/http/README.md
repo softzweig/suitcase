@@ -64,6 +64,7 @@ resolved) is closed over and never carried through the handler.
 | `forbidden`           | 403    | as above                                        |
 | `conflict`            | 409    | as above                                        |
 | `precondition_failed` | 412    | as above                                        |
+| `limited`             | 429    | as above                                        |
 | `unavailable`         | 503    | as above                                        |
 | `unknown`             | 500    | as above, message kept opaque                   |
 

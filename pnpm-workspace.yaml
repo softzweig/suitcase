@@ -13,9 +13,9 @@ catalog:
   "@noble/hashes": 2.4.0
   # Spindle core and its adapters ship as one family: their peers are ranges, so a core patch can
   # move alone while a new minor moves all three.
-  "@softzweig/spindle-core": ^0.1.2
-  "@softzweig/spindle-drizzle": ^0.1.3
-  "@softzweig/spindle-memory": ^0.2.1
+  "@softzweig/spindle-core": ^0.2.0
+  "@softzweig/spindle-drizzle": ^0.3.0
+  "@softzweig/spindle-memory": ^0.2.2
   # Types follow the Node versions the repo runs and CI exercises, not the newest release.
   "@types/node": ^22.20.5
   drizzle-kit: 0.31.11

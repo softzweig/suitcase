@@ -1,11 +1,12 @@
-import type { EntityFilter, EntityInsert } from "@softzweig/spindle-core/repository";
+import type { EntityInsert } from "@softzweig/spindle-core/repository";
 import { AbstractRepository } from "@softzweig/spindle-core/repository";
 import type { DrizzleContext, DrizzleDatabase } from "@softzweig/spindle-drizzle";
+import { ilike } from "@softzweig/spindle-drizzle";
 import { integer, pgTable, text } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pg-proxy";
 import { describe, expect, it } from "vitest";
 
-import { AbstractDrizzleRepository } from "../src/repository.js";
+import { AbstractDrizzleRepository, type DrizzleEntityFilter } from "../src/repository.js";
 
 const assets = pgTable("assets", {
   id: text("id").primaryKey(),
@@ -21,7 +22,7 @@ type Asset = {
   readonly size: number;
 };
 
-type AssetFilter = EntityFilter<Asset, never>;
+type AssetFilter = DrizzleEntityFilter<Asset>;
 
 class AssetRepository extends AbstractDrizzleRepository<typeof assets, Asset, AssetFilter> {
   constructor(db: DrizzleDatabase) {
@@ -137,6 +138,15 @@ describe("AbstractDrizzleRepository", () => {
 
       expect(queries[0]?.sql).toContain('"assets"."size" = $1');
       expect(queries[0]?.params).toEqual([42]);
+    });
+
+    it("applies an operator condition to its column", async () => {
+      const { repository, queries } = createRepository(rows);
+
+      await repository.findMany({ key: ilike("%.png") });
+
+      expect(queries[0]?.sql).toContain('"assets"."key" ilike $1');
+      expect(queries[0]?.params).toEqual(["%.png"]);
     });
 
     it("rejects a filter property without a column", async () => {
