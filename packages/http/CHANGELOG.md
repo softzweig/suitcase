@@ -1,5 +1,19 @@
 # @softzweig/suitcase-http
 
+## 1.0.3
+
+### Patch Changes
+
+- [`5cbc9a2`](https://github.com/softzweig/suitcase/commit/5cbc9a2c825e57a542d789147004c3f42e734990) Thanks [@vinznt](https://github.com/vinznt)! - Move the Spindle peers onto the 0.3 family: `@softzweig/spindle-core` is `^0.2.0`,
+  `@softzweig/spindle-drizzle` `^0.3.0` and `@softzweig/spindle-memory` `^0.2.2`.
+  
+  The drizzle bindings now type filters as `DrizzleEntityFilter`, Spindle's `EntityFilter` extended
+  with `DrizzleFilterValue`, so operator conditions (`ilike`, ranges and comparisons) work in every
+  filter a repository takes. The HTTP transport maps the new `limited` code to 429.
+- Updated dependencies [[`5cbc9a2`](https://github.com/softzweig/suitcase/commit/5cbc9a2c825e57a542d789147004c3f42e734990)]:
+  - @softzweig/suitcase-client@1.1.1
+  - @softzweig/suitcase-core@1.1.2
+
 ## 1.0.2
 
 ### Patch Changes
