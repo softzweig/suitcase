@@ -28,6 +28,11 @@
       "types": "./dist/handler.d.ts",
       "import": "./dist/handler.js",
       "default": "./dist/handler.js"
+    },
+    "./fastify": {
+      "types": "./dist/fastify.d.ts",
+      "import": "./dist/fastify.js",
+      "default": "./dist/fastify.js"
     }
   },
   "scripts": {
@@ -43,7 +48,13 @@
     "@softzweig/spindle-core": "catalog:",
     "@softzweig/suitcase-client": "workspace:^",
     "@softzweig/suitcase-core": "workspace:^",
+    "fastify": "^5.0.0",
     "zod": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "fastify": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@electric-sql/pglite": "catalog:",
@@ -57,6 +68,7 @@
     "@softzweig/suitcase-upload-queue": "workspace:^",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
+    "fastify": "^5.12.8",
     "typescript": "catalog:",
     "zod": "catalog:"
   }

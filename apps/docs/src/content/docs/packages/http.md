@@ -48,6 +48,42 @@ In a Next.js App Router route, export the handler as `POST`:
 export const POST = handler;
 ```
 
+## Fastify
+
+`@softzweig/suitcase-http/fastify` mounts the same handler on a Fastify route, either as a plugin
+that registers the route for you:
+
+```ts
+import { suitcasePlugin } from "@softzweig/suitcase-http/fastify";
+
+// Serves POST /suitcase/{operation} unless `url` moves the mount.
+await fastify.register(suitcasePlugin, {
+  bind: (request) => server.forExecution({ userId: authorize(request) }).operations,
+});
+```
+
+or as the handler alone, for a route you declare yourself:
+
+```ts
+import { createFastifyHandler } from "@softzweig/suitcase-http/fastify";
+
+fastify.route({
+  method: "POST",
+  url: "/suitcase/*",
+  handler: createFastifyHandler(
+    (request) => server.forExecution({ userId: authorize(request) }).operations,
+  ),
+});
+```
+
+The plugin serves `POST /suitcase/{operation}`. Set its `url` option to mount it elsewhere.
+Fastify's `prefix` register option also prefixes that mount, so `{ prefix: "/api" }` serves
+`/api/suitcase/{operation}`. Fastify is an optional peer: only a deployment that imports this entry
+point needs it, and the adapter imports Fastify for types only, so the package never loads a copy
+of its own. `bind` receives the request as a Fetch `Request`, so a session lookup reads
+`request.headers` directly. Fastify parses the JSON body and owns the reply; the adapter copies the
+status, headers, and body back.
+
 ## The wire
 
 `POST {mount}/{operation}` with the operation input as JSON, answered with a `SpindleResult`.

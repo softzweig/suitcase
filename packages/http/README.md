@@ -40,9 +40,9 @@ const transport = createHttpTransport({
 ```ts
 import { createHttpHandler } from "@softzweig/suitcase-http/server";
 
-const handler = createHttpHandler({
-  bind: (request) => server.forExecution({ userId: authorize(request) }),
-});
+const handler = createHttpHandler(
+  (request) => server.forExecution({ userId: authorize(request) }).operations,
+);
 
 // Node, Bun, Deno, a worker, or any framework that hands you a `Request`.
 export default { fetch: handler };
@@ -91,3 +91,43 @@ are stand-ins.
 ```sh
 pnpm vitest run --project integration packages/http
 ```
+
+## Fastify
+
+`@softzweig/suitcase-http/fastify` mounts the same handler on a Fastify route, either as a plugin
+that registers the route for you:
+
+```ts
+import { suitcasePlugin } from "@softzweig/suitcase-http/fastify";
+
+// Serves POST /suitcase/{operation} unless `url` moves the mount.
+await fastify.register(suitcasePlugin, {
+  bind: (request) => server.forExecution({ userId: authorize(request) }).operations,
+});
+```
+
+or as the handler alone, for a route you declare yourself:
+
+```ts
+import { createFastifyHandler } from "@softzweig/suitcase-http/fastify";
+
+fastify.route({
+  method: "POST",
+  url: "/suitcase/*",
+  handler: createFastifyHandler(
+    (request) => server.forExecution({ userId: authorize(request) }).operations,
+  ),
+});
+```
+
+The plugin serves `POST /suitcase/{operation}`. Set its `url` option to mount it elsewhere.
+Fastify's `prefix` register option also prefixes that mount, so `{ prefix: "/api" }` serves
+`/api/suitcase/{operation}`. Fastify is an optional peer: only a deployment that imports this entry
+point needs it, and the adapter imports Fastify for types only, so the package never loads a copy
+of its own. `bind` receives the request as a Fetch `Request`, which means a session lookup reads
+`request.headers` directly. Fastify parses the JSON body and owns the reply; the adapter presents
+the parsed body to the handler and copies the status, headers and body back. A body a custom parser
+hands over as raw bytes is passed through as a copy.
+
+Any `POST` route ending in the operation name works, but the wildcard is what lets one route serve
+every operation.
