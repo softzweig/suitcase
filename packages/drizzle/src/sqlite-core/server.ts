@@ -6,7 +6,7 @@ import { createSqliteRepositories } from "./repositories.js";
  * Adapters for a SQLite database:
  *
  * ```ts
- * const server = createSuitcaseServer(definition, createSqliteServerAdapters(db));
+ * const server = await createSuitcaseServer(definition, createSqliteServerAdapters(db));
  * ```
  */
 export function createSqliteServerAdapters(db: DrizzleDatabase): ServerAdapters {

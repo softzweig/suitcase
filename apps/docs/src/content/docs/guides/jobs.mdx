@@ -15,7 +15,7 @@ only if no other resource still points at the asset. That is why the server need
 import { createMemoryJobQueue } from "@softzweig/suitcase-job-queue";
 import { createSuitcaseServer } from "@softzweig/suitcase-server";
 
-const server = createSuitcaseServer(definition, {
+const server = await createSuitcaseServer(definition, {
   ...createSqliteServerAdapters(db),
   createJobQueue: (handlers) => createMemoryJobQueue(handlers, { concurrency: 2 }),
 });

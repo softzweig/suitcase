@@ -9,6 +9,9 @@ import { Suitcase } from "../src/suitcase.js";
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 
 /** What the client claims about the file; both tests upload the same one. */
 const claims = {
@@ -19,10 +22,10 @@ const claims = {
 } as const;
 
 /** A server on in-memory everything, wired the way a deployment would wire it. */
-const givenServer = (authorize = true) => {
+const givenServer = async (authorize = true) => {
   const buckets = {
-    [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
-    [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET),
+    [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+    [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
   };
 
   const definition = Suitcase.withBuckets(buckets).withResources(({ owner, read, resource }) => {
@@ -46,7 +49,7 @@ const givenServer = (authorize = true) => {
     createJobQueue: (handlers) => createMemoryJobQueue(handlers),
   };
 
-  const server = createSuitcaseServer(definition, adapters);
+  const server = await createSuitcaseServer(definition, adapters);
 
   return {
     buckets,
@@ -56,7 +59,7 @@ const givenServer = (authorize = true) => {
   };
 };
 
-type Given = ReturnType<typeof givenServer>;
+type Given = Awaited<ReturnType<typeof givenServer>>;
 
 const startUpload = ({ api }: Given) =>
   api.uploads.initialize({
@@ -89,7 +92,7 @@ const givenResource = async (given: Given) => {
 describe("createSuitcaseServer", () => {
   describe("forExecution", () => {
     it("binds the request's execution without asking for it again", async () => {
-      const given = givenServer();
+      const given = await givenServer();
 
       const started = await startUpload(given).unwrap();
 
@@ -103,7 +106,7 @@ describe("createSuitcaseServer", () => {
     });
 
     it("hands the caller the result instead of throwing", async () => {
-      const given = givenServer(false);
+      const given = await givenServer(false);
 
       // The denial is a value, so a transport decides what it means.
       await expect(startUpload(given).run()).resolves.toMatchObject({
@@ -117,7 +120,7 @@ describe("createSuitcaseServer", () => {
     });
 
     it("serves the resource and asset endpoints from the same handle", async () => {
-      const given = givenServer();
+      const given = await givenServer();
       const { session, resource, asset } = await givenResource(given);
 
       expect(session).toMatchObject({ status: "completed", resourceId: resource.id });
@@ -139,7 +142,7 @@ describe("createSuitcaseServer", () => {
     });
 
     it("purges a deleted resource's bytes once the queue runs the job", async () => {
-      const given = givenServer();
+      const given = await givenServer();
       const { resource, asset } = await givenResource(given);
 
       await given.api.resources.delete({ resourceId: resource.id }).unwrap();
@@ -151,7 +154,7 @@ describe("createSuitcaseServer", () => {
     });
 
     it("purges the upload bucket object once the finalize cleanup runs", async () => {
-      const given = givenServer();
+      const given = await givenServer();
       const { session, asset } = await givenResource(given);
 
       await given.server.jobs.onIdle();

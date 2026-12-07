@@ -1,5 +1,5 @@
 ---
-"@softzweig/suitcase-server": patch
+"@softzweig/suitcase-server": major
 ---
 
-Resolve an asset's bucket by the storage name stored on its row, so deployments whose definition keys differ from their storage names can read, revive, delete and purge assets again. (#77)
+Asset rows now store the definition key, which the active definition maps to the storage adapter. This reverses 1.x, where the row stored the physical storage name. Multiple keys may point at the same physical bucket with their own access policy. `createSuitcaseServer` is now async and awaits every bucket config before returning. Rows written by 1.x must be updated to their keys. (#77)

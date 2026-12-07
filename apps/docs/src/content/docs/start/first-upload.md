@@ -64,7 +64,7 @@ import { definition } from "./definition.js";
 
 const db = drizzle(createClient({ url: "file:./suitcase.db" }));
 
-export const server = createSuitcaseServer(definition, createSqliteServerAdapters(db));
+export const server = await createSuitcaseServer(definition, createSqliteServerAdapters(db));
 
 /**
  * `bind` runs once per request. Read your session here.

@@ -126,6 +126,21 @@ service.
 input validated against that schema, then passes it to `verify`, which either refuses or returns
 the scope the read may rely on. `expose` never sees an unverified claim.
 
+## Buckets and storage names
+
+`withBuckets` is keyed by the name a resource declares in `bucket`. That key is the identity:
+resource definitions and asset rows both use it, and the active definition maps it to the bucket
+adapter. The adapter's `storage.getName()` is the backend's own name; it is not persisted on assets.
+
+Multiple keys may point at one physical bucket, each with its own `access` and config. The key
+decides which one applies, so a public and a private key can share a bucket without ambiguity.
+
+Renaming a key, or pointing it at a different physical bucket, is a data migration: existing rows
+still name the old key and the bytes have to move with it.
+
+`createSuitcaseServer` awaits every bucket config before it returns, so a config that cannot be
+awaited rejects during bootstrap.
+
 ## Using it
 
 ```ts
@@ -135,7 +150,8 @@ import { createPostgresServerAdapters } from "@softzweig/suitcase-drizzle/pg-cor
 
 // The definition stays data; repositories, the transaction runner and the upload key naming
 // arrive through the adapters, once. `db` is a drizzle instance (pg or sqlite).
-const server = createSuitcaseServer(companySuitcase, createPostgresServerAdapters(db));
+// Rejects when a bucket config cannot be awaited.
+const server = await createSuitcaseServer(companySuitcase, createPostgresServerAdapters(db));
 const api = server.forExecution({
   userId: "u_1",
   isAdmin: false,
@@ -183,7 +199,7 @@ with the same content. Marking is also what queues the purge, which is why it ha
 transaction commits rather than inside it -- the job has to see the mark:
 
 ```ts
-const server = createSuitcaseServer(companySuitcase, {
+const server = await createSuitcaseServer(companySuitcase, {
   ...createPostgresServerAdapters(db),
   // The server defines the jobs; this only says where they run.
   createJobQueue: (handlers) => createMemoryJobQueue(handlers, { concurrency: 2 }),

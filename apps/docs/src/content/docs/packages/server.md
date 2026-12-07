@@ -16,7 +16,7 @@ import { createSqliteServerAdapters } from "@softzweig/suitcase-drizzle/sqlite-c
 import { definition } from "./definition.js";
 import { db } from "./db.js";
 
-export const server = createSuitcaseServer(definition, createSqliteServerAdapters(db));
+export const server = await createSuitcaseServer(definition, createSqliteServerAdapters(db));
 
 export const handleSuitcase = createHttpHandler(
   (request) =>
@@ -24,8 +24,8 @@ export const handleSuitcase = createHttpHandler(
 );
 ```
 
-`createSuitcaseServer` takes the definition and the adapters. `forExecution` binds the request's
-identity, and `createHttpHandler` exposes the operations as POST endpoints.
+`createSuitcaseServer` awaits every bucket config, then returns the server. `forExecution` binds the
+request's identity, and `createHttpHandler` exposes the operations as POST endpoints.
 
 `adapters` supplies repositories, a transaction runner, an optional upload key strategy, and an
 optional job queue. The definition never carries those.

@@ -6,7 +6,7 @@ import { createPostgresRepositories } from "./repositories.js";
  * Adapters for a Postgres database:
  *
  * ```ts
- * const server = createSuitcaseServer(definition, createPostgresServerAdapters(db));
+ * const server = await createSuitcaseServer(definition, createPostgresServerAdapters(db));
  * ```
  */
 export function createPostgresServerAdapters(db: DrizzleDatabase): ServerAdapters {

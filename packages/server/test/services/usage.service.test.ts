@@ -19,14 +19,17 @@ import { Suitcase } from "../../src/suitcase.js";
 type TestDefinition = ReturnType<typeof createDefinition>;
 
 /** Everything a test needs: the service, its repositories and the execution it runs as. */
-type Given = ReturnType<typeof givenService>;
+type Given = Awaited<ReturnType<typeof givenService>>;
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 
 const createBuckets = () => ({
-  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
-  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET),
+  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
 });
 
 /**
@@ -91,7 +94,7 @@ const createDefinition = (buckets: ReturnType<typeof createBuckets>): AnyDefinit
     });
 
 /** A service on a fresh in-memory backend, wired the way a server would wire it. */
-const givenService = () => {
+const givenService = async () => {
   const buckets = createBuckets();
   const definition = createDefinition(buckets);
   const memory = createMemoryRepositories();
@@ -114,7 +117,13 @@ const givenService = () => {
     memory.transaction,
   );
   const resourceService = new ResourceService<AnyDefinition, ResourceServiceContext>(
-    { ...repositories, definition, assetService, isInTransaction: false, toServiceFailure },
+    {
+      ...repositories,
+      definition,
+      assetService,
+      isInTransaction: false,
+      toServiceFailure,
+    },
     memory.transaction,
   );
 
@@ -122,7 +131,13 @@ const givenService = () => {
     execution: { buckets: definition.buckets, companyId: "c_1", userId: "u_1" },
     repositories,
     service: new UsageService<TestDefinition>(
-      { ...repositories, definition, isInTransaction: false, resourceService, toServiceFailure },
+      {
+        ...repositories,
+        definition,
+        isInTransaction: false,
+        resourceService,
+        toServiceFailure,
+      },
       memory.transaction,
     ),
   };
@@ -195,7 +210,7 @@ describe("UsageService", () => {
     given.service.usage({ execution: given.execution, kinds, owner }).run();
 
   it("answers for one kind on its own", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 100);
     await givenSession(given, 64);
 
@@ -216,7 +231,7 @@ describe("UsageService", () => {
   });
 
   it("adds a kind's resources and the uploads that are still in flight", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 100);
     await givenResource(given, 250);
     await givenSession(given, 64);
@@ -232,7 +247,7 @@ describe("UsageService", () => {
   });
 
   it("adds up every kind it is given", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 100);
     await givenResource(given, 250, { kind: "privateNote" });
     await givenSession(given, 64, { kind: "privateNote" });
@@ -245,7 +260,7 @@ describe("UsageService", () => {
   });
 
   it("authorizes every kind it is given", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 100);
 
     const allowed = await usageOf(given, ["userAvatar"], { userId: "u_1" });
@@ -257,7 +272,7 @@ describe("UsageService", () => {
   });
 
   it("counts only the rows of the owner that was named", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 100);
     await givenResource(given, 9_000, { owner: { userId: "u_2" } });
     await givenSession(given, 512, { owner: { userId: "u_2" } });
@@ -268,7 +283,7 @@ describe("UsageService", () => {
   });
 
   it("keeps one kind out of another's answer", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 100);
     await givenResource(given, 9_999, { kind: "privateNote" });
 
@@ -278,7 +293,7 @@ describe("UsageService", () => {
   });
 
   it("answers for a company whose member is asking", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 700, { kind: "companyDocument", owner: { companyId: "c_1" } });
 
     const usage = await usageOf(given, ["companyDocument"], { companyId: "c_1" });
@@ -287,7 +302,7 @@ describe("UsageService", () => {
   });
 
   it("refuses an owner the caller may not look at", async () => {
-    const given = givenService();
+    const given = await givenService();
     await givenResource(given, 100);
 
     const usage = await usageOf(given, ["userAvatar"], { userId: "u_2" });
@@ -296,7 +311,7 @@ describe("UsageService", () => {
   });
 
   it("refuses an owner that does not fit the kind's schema", async () => {
-    const given = givenService();
+    const given = await givenService();
 
     const usage = await usageOf(given, ["userAvatar"], { userId: 42 });
 
@@ -304,7 +319,7 @@ describe("UsageService", () => {
   });
 
   it("refuses a kind whose owner never opted into usage", async () => {
-    const given = givenService();
+    const given = await givenService();
 
     const usage = await usageOf(given, ["legacyNote"], { userId: "u_1" });
 

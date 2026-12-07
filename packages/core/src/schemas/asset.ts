@@ -56,8 +56,10 @@ export const AssetSchema = AssetData.extend({
   // When the asset was marked deleted. Null while it is active.
   deletedAt: z.iso.datetime().nullable(),
 
-  // The storage bucket where the asset is located. This is from a S3 compatible
-  // storage service, however the exact implementation details CAN vary.
+  // The definition key of the bucket the asset lives in, as a resource names it. The active
+  // definition maps the key to a storage adapter; `StorageBucket.getName()` is an adapter detail
+  // and is not persisted here. Renaming the key, or pointing it at different storage, is a data
+  // migration because existing rows still name the old key.
   bucket: z.string(),
 
   // Our physical file location relative to our bucket (root),

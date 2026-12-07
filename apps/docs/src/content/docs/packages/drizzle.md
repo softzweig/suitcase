@@ -13,13 +13,13 @@ backed by Drizzle. It is dialect-agnostic: the base class targets a small struct
 ```ts
 import { createSqliteServerAdapters } from "@softzweig/suitcase-drizzle/sqlite-core";
 
-const server = createSuitcaseServer(definition, createSqliteServerAdapters(db));
+const server = await createSuitcaseServer(definition, createSqliteServerAdapters(db));
 ```
 
 ```ts
 import { createPostgresServerAdapters } from "@softzweig/suitcase-drizzle/pg-core";
 
-const server = createSuitcaseServer(definition, createPostgresServerAdapters(db));
+const server = await createSuitcaseServer(definition, createPostgresServerAdapters(db));
 ```
 
 Both return `ServerAdapters`: the three repositories, a transaction runner, and the upload key

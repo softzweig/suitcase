@@ -51,36 +51,20 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
   implements ServiceExecutionContract<AssetService<TCtx>>
 {
   /**
-   * A bucket config by the definition key resources are declared under; unknown keys are refused.
+   * A bucket config by the definition key a resource or asset row names; unknown keys are refused.
    *
-   * This is the key an upload or resource definition names, not the name a stored asset records.
-   * Asset rows carry the storage's own name, which {@link getBucketForAsset} resolves.
+   * Both resource definitions and asset rows use this key. The adapter behind it owns the physical
+   * storage name.
    *
-   * @deprecated Ensure you were meaning to use the definition key rather than the storage name.
-   * The storage name is almost always the correct one to use instead ({@link getBucketForAsset}).
+   * @human
    */
-  private async getBucketForDefinitionKey(context: Readonly<TCtx>, key: string) {
-    const bucket = await context.definition.buckets[key];
-    ServiceError.assert(bucket, "Bucket not found", { key });
-    return bucket;
-  }
-
-  /**
-   * The bucket a stored asset's bytes live in, found by the storage's own name.
-   *
-   * Definitions are keyed by the name a resource declares while asset rows record
-   * `StorageBucket.getName`, and the two may differ (`assets` vs `cargohelm-public`), so
-   * this scans the declared buckets instead of indexing them. Only storage names are compared, so
-   * a definition key that happens to equal another bucket's storage name stays unambiguous.
-   */
-  private async getBucketForAsset(context: Readonly<TCtx>, storageName: string) {
-    const declared = Object.entries(context.definition.buckets).map(([, config]) => config);
-    const buckets = await Promise.all(declared);
-    const bucket = buckets.find((config) => config.storage.getName() === storageName);
+  private async getBucket(context: Readonly<TCtx>, key: string) {
+    const buckets = context.definition.buckets;
+    const bucket = Object.hasOwn(buckets, key) ? await buckets[key] : undefined;
 
     ServiceError.assert(bucket, "Bucket not found", {
-      storageName,
-      knownBuckets: buckets.map((config) => config.storage.getName()),
+      key,
+      knownBuckets: Object.keys(buckets),
     });
 
     return bucket;
@@ -88,20 +72,22 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
 
   /** The bucket uploads land in; every definition declares one. */
   private async getUploadBucket(context: Readonly<TCtx>) {
-    return this.getBucketForDefinitionKey(context, UPLOAD_BUCKET_KEY);
+    return this.getBucket(context, UPLOAD_BUCKET_KEY);
   }
 
   /**
    * Finds the asset whose bytes could back a new upload, so a duplicate is reused instead of
    * stored twice. A claimed asset is not one of them: its bytes are on their way out, and only
    * {@link purge} knows whether they are still there.
+   *
+   * The `bucketKey` is the definition key, as asset rows record it.
    */
-  findReusableDuplicate({ bucket, hashAlgorithm, hashHex }: AssetHash & { bucket: string }) {
+  findReusableDuplicate({ bucketKey, hashAlgorithm, hashHex }: AssetHash & { bucketKey: string }) {
     return this.prepare((ctx) =>
       ctx.assetRepo.findOne({
         hashAlgorithm,
         hashHex,
-        bucket,
+        bucket: bucketKey,
         // We allow reviving deleted assets, so we include them in the search.
         // Revive makes sure the underlying asset actually is still alive and is not currently
         // being deleted, so we can safely reuse its bytes and assume they are still valid. ~vz
@@ -129,6 +115,9 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
         return asset;
       }
 
+      // Resolve the bucket before touching the row: an unknown key must not flip the state.
+      const bucket = await this.getBucket(ctx, asset.bucket);
+
       const [revived] = await ctx.assetRepo.patchWhere(
         { id: asset.id, status: AssetStatus.DELETED },
         { status: AssetStatus.ACTIVE, deletedAt: null },
@@ -145,7 +134,6 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
         });
       }
 
-      const bucket = await this.getBucketForAsset(ctx, revived.bucket);
       const object = await bucket.storage.head(revived.key);
 
       if (!object) {
@@ -248,7 +236,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
         return { purged: false, reason: "referenced" };
       }
 
-      const bucket = await this.getBucketForAsset(ctx, claimed.bucket);
+      const bucket = await this.getBucket(ctx, claimed.bucket);
       await bucket.storage.remove(claimed.key);
 
       await ctx.assetRepo.delete([assetId]);
@@ -274,7 +262,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
 
       // We delete the object first, as its idempotency allows safe retries e.g.
       // through dead-letter-queues in the future ~vz
-      const bucket = await this.getBucketForAsset(ctx, asset.bucket);
+      const bucket = await this.getBucket(ctx, asset.bucket);
       await bucket.storage.remove(asset.key); // idempotent
 
       await this.transaction(async (ctx) => {
@@ -292,6 +280,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
     destinationBucket,
     ...args
   }: UploadVerificationArgs & {
+    /** The definition key of the bucket the asset lands in. */
     destinationBucket: string;
     /**
      * The key for the target bucket location, or a factory that names it.
@@ -303,7 +292,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
     destinationKey: string | (() => string | Promise<string>);
   }) {
     return this.prepareNonTransaction(async function (ctx) {
-      const targetBucket = await this.getBucketForDefinitionKey(ctx, destinationBucket);
+      const targetBucket = await this.getBucket(ctx, destinationBucket);
       const uploadBucket = await this.getUploadBucket(ctx);
 
       // Verifies the upload claims
@@ -312,7 +301,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
       // Whose bytes these already are, whatever the row's state says: a claimed one still holds
       // the digest, so it has to be refused here rather than collide with the unique index.
       const duplicateAsset = await ctx.assetRepo.findOne({
-        bucket: targetBucket.storage.getName(),
+        bucket: destinationBucket,
         hashAlgorithm: args.hashAlgorithm,
         hashHex: args.hashHex,
       });
@@ -362,7 +351,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
       return ctx.assetRepo.insert({
         status: AssetStatus.ACTIVE,
         deletedAt: null,
-        bucket: targetBucket.storage.getName(),
+        bucket: destinationBucket,
         key,
         ...args,
       });
@@ -442,7 +431,7 @@ export class AssetService<TCtx extends AssetServiceContext = AssetServiceContext
 
   createDownloadUrl({ asset, expiresInSeconds }: AssetDownloadUrlInput) {
     return this.prepareNonTransaction(async function (ctx) {
-      const bucket = await this.getBucketForAsset(ctx, asset.bucket);
+      const bucket = await this.getBucket(ctx, asset.bucket);
 
       // There is a rare occurrence where a bucket is public but the object does
       // not have a public URL. This violates the expectation, but we handle this

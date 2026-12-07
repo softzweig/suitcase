@@ -83,6 +83,36 @@ const config = {
 `PUBLIC` lets reads use `getPublicUrl` and skips signing. `PRIVATE` keeps reads behind a signed URL.
 The policy belongs to the config, not to a kind, so put public content in its own bucket.
 
+<Aside type="note" title="Keys are the identity">
+  A bucket key is what resources and asset rows name. Two keys may wrap the same physical bucket
+  with different access policies; the key decides which one applies.
+</Aside>
+
+## Definition keys and storage names
+
+`withBuckets` is keyed by the names you choose. Each config wraps a bucket adapter, and the adapter
+owns the backend name:
+
+```ts
+export const definition = Suitcase.withBuckets({
+  upload: uploadBucket,
+  publicImages: { access: BucketAccessPolicy.PUBLIC, storage: publicBucket },
+});
+```
+
+A resource uses the key (`bucket: "publicImages"`), and an asset row stores that key. The active
+definition maps it to the adapter, so `Asset.bucket` contains `publicImages`, not `acme-public`.
+
+Multiple keys may point at one physical bucket, each keeping its own `access` and config. Renaming a
+key, or pointing it at a different physical bucket, is a data migration: existing rows still name
+the old key and the bytes have to move with it.
+
+`createSuitcaseServer` awaits every bucket config before it returns:
+
+```ts
+const server = await createSuitcaseServer(definition, adapters);
+```
+
 ## Upload cleanup
 
 The upload bucket also chooses who removes the source object after finalize has copied it into the

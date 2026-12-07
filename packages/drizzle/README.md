@@ -18,7 +18,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createPostgresServerAdapters } from "@softzweig/suitcase-drizzle/pg-core";
 import { createSuitcaseServer } from "@softzweig/suitcase-server";
 
-const server = createSuitcaseServer(definition, createPostgresServerAdapters(drizzle(pool)));
+const server = await createSuitcaseServer(definition, createPostgresServerAdapters(drizzle(pool)));
 ```
 
 ## Custom repositories

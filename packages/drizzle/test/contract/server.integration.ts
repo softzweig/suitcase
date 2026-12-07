@@ -7,6 +7,9 @@ import { z } from "zod";
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 
 /** What the client claims about the file; every test uploads the same one. */
 const claims = {
@@ -24,8 +27,8 @@ let authorizeUpload = true;
  * what these tests exercise, and the buckets are the definition's own business.
  */
 const definition = Suitcase.withBuckets({
-  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
-  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET),
+  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
 }).withResources(({ owner, read, resource }) => {
   const user = owner({
     schema: z.object({ userId: z.string() }),
@@ -42,7 +45,8 @@ const definition = Suitcase.withBuckets({
   };
 });
 
-const createServer = (adapters: ServerAdapters) => createSuitcaseServer(definition, adapters);
+const createServer = async (adapters: ServerAdapters) =>
+  await createSuitcaseServer(definition, adapters);
 
 export type TestServer = {
   /** What the server was handed; the assertions read through the same repositories. */
@@ -55,13 +59,13 @@ export type TestServer = {
 export const describeServer = (name: string, create: () => Promise<TestServer>) => {
   describe(name, () => {
     let connection: TestServer;
-    let server: ReturnType<typeof createServer>;
+    let server: Awaited<ReturnType<typeof createServer>>;
     let repositories: SuitcaseRepositories;
 
     beforeAll(async () => {
       connection = await create();
       repositories = connection.adapters.repositories;
-      server = createServer(connection.adapters);
+      server = await createServer(connection.adapters);
     });
 
     afterAll(() => connection.close());
