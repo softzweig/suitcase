@@ -23,9 +23,11 @@ const finalized: string[] = [];
 /** The definition the README documents, so the example stays executable. */
 const definition = Suitcase.withContext<ExecutionContext>()
   .withBuckets({
-    upload: createMemoryBucketConfig("upload"),
-    userAvatars: createMemoryBucketConfig("user-avatars", { access: BucketAccessPolicy.PUBLIC }),
-    companyDocuments: createMemoryBucketConfig("company-documents"),
+    upload: createMemoryBucketConfig("suitcase-test-upload"),
+    userAvatars: createMemoryBucketConfig("suitcase-test-avatars", {
+      access: BucketAccessPolicy.PUBLIC,
+    }),
+    companyDocuments: createMemoryBucketConfig("suitcase-test-company-documents"),
   })
   .withResources(({ owner, read, resource }) => {
     const userOwner = owner({
@@ -112,7 +114,7 @@ describe("Suitcase", () => {
   });
 
   it("hands back the bucket configs it was given", () => {
-    expect(definition.buckets.upload.storage.getName()).toBe("upload");
+    expect(definition.buckets.upload.storage.getName()).toBe("suitcase-test-upload");
     expect(definition.buckets.userAvatars.access).toBe(BucketAccessPolicy.PUBLIC);
   });
 

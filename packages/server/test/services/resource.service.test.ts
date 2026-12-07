@@ -21,6 +21,9 @@ import {
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 const NOW = "2026-11-14T10:00:00.000Z";
 
 /**
@@ -37,7 +40,7 @@ const ASSET: Asset = {
   hashAlgorithm: "sha256",
   size: 42,
   mimeType: "image/png",
-  bucket: ASSET_BUCKET,
+  bucket: ASSET_STORAGE,
   key: "assets/cat.png",
   createdAt: NOW,
   updatedAt: null,
@@ -98,8 +101,8 @@ const onDocumentDecorate = vi.fn(({ metadata }: { metadata: { folder: string } |
 }));
 
 const bucketConfigs = {
-  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
-  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET),
+  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
 };
 
 /** The kinds every definition here declares, on the buckets it is given. */
@@ -151,7 +154,7 @@ const definition = givenDefinition(bucketConfigs);
 
 /** The same kinds without the bucket the asset rows point at, so signing fails. */
 const definitionWithoutAssetBucket = givenDefinition({
-  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
+  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
 });
 
 const execution: InferDefinitionExecutionContext<Definition> = { buckets: bucketConfigs };
