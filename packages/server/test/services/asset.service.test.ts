@@ -18,6 +18,9 @@ import type { Definition } from "../../src/suitcase.js";
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 const UPLOAD_KEY = "uploads/pending.png";
 const DESTINATION_KEY = "assets/cat.png";
 
@@ -30,8 +33,8 @@ const claims = {
 } as const;
 
 const createBuckets = () => ({
-  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
-  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET),
+  [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
 });
 
 /** A bucket whose removals always fail, so the ordering of a delete is observable. */
@@ -94,7 +97,7 @@ const givenAsset = async (
   const asset = await repositories.assetRepo.insert({
     status: AssetStatus.ACTIVE,
     deletedAt: null,
-    bucket: ASSET_BUCKET,
+    bucket: ASSET_STORAGE,
     key: `assets/${crypto.randomUUID()}`,
     createdAt: new Date().toISOString(),
     updatedAt: null,
@@ -321,7 +324,7 @@ describe("AssetService", () => {
       const claimed = await repositories.assetRepo.insert({
         status: AssetStatus.PURGING,
         deletedAt: new Date().toISOString(),
-        bucket: ASSET_BUCKET,
+        bucket: ASSET_STORAGE,
         key: "assets/gone.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -338,7 +341,7 @@ describe("AssetService", () => {
       const buckets = createBuckets();
       buckets[ASSET_BUCKET] = {
         ...buckets[ASSET_BUCKET],
-        storage: new UnavailableBucket(ASSET_BUCKET),
+        storage: new UnavailableBucket(ASSET_STORAGE),
       };
 
       const { service, repositories } = givenService(buckets);
@@ -403,7 +406,7 @@ describe("AssetService", () => {
       const buckets = createBuckets();
       buckets[ASSET_BUCKET] = {
         ...buckets[ASSET_BUCKET],
-        storage: new UnavailableBucket(ASSET_BUCKET),
+        storage: new UnavailableBucket(ASSET_STORAGE),
       };
 
       const { service, repositories } = givenService(buckets);
@@ -445,7 +448,7 @@ describe("AssetService", () => {
 
       const asset = await givenPromotion(service).unwrap();
 
-      expect(asset).toMatchObject({ bucket: ASSET_BUCKET, key: DESTINATION_KEY, ...claims });
+      expect(asset).toMatchObject({ bucket: ASSET_STORAGE, key: DESTINATION_KEY, ...claims });
       await expect(buckets[ASSET_BUCKET].storage.head(DESTINATION_KEY)).resolves.not.toBeNull();
       await expect(repositories.assetRepo.findById(asset.id)).resolves.toEqual(asset);
     });
@@ -458,7 +461,7 @@ describe("AssetService", () => {
       const asset = await givenPromotion(service, { destinationKey: createKey }).unwrap();
 
       expect(createKey).toHaveBeenCalledTimes(1);
-      expect(asset).toMatchObject({ bucket: ASSET_BUCKET, key: DESTINATION_KEY });
+      expect(asset).toMatchObject({ bucket: ASSET_STORAGE, key: DESTINATION_KEY });
       await expect(buckets[ASSET_BUCKET].storage.head(DESTINATION_KEY)).resolves.not.toBeNull();
     });
 
@@ -516,7 +519,7 @@ describe("AssetService", () => {
       const marked = await repositories.assetRepo.insert({
         status: AssetStatus.DELETED,
         deletedAt,
-        bucket: ASSET_BUCKET,
+        bucket: ASSET_STORAGE,
         key: "assets/gone.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -537,7 +540,7 @@ describe("AssetService", () => {
       const claimed = await repositories.assetRepo.insert({
         status: AssetStatus.PURGING,
         deletedAt: new Date().toISOString(),
-        bucket: ASSET_BUCKET,
+        bucket: ASSET_STORAGE,
         key: "assets/claimed.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -549,6 +552,25 @@ describe("AssetService", () => {
         details: { assetId: claimed.id, status: AssetStatus.PURGING },
       });
       await expect(repositories.assetRepo.findById(claimed.id)).resolves.toEqual(claimed);
+    });
+
+    it("revives a deleted asset when the same bytes are uploaded again", async () => {
+      const { service, buckets, repositories } = givenService();
+      await givenUploadedObject(buckets);
+      const promoted = await givenPromotion(service).unwrap();
+      await service.markDeleted({ assetId: promoted.id }).unwrap();
+
+      await givenUploadedObject(buckets);
+      const revived = await givenPromotion(service).unwrap();
+
+      expect(revived).toMatchObject({
+        id: promoted.id,
+        status: AssetStatus.ACTIVE,
+        deletedAt: null,
+      });
+      await expect(
+        repositories.assetRepo.findMany({ hashHex: claims.hashHex }),
+      ).resolves.toHaveLength(1);
     });
 
     it("refuses a duplicate a purge already claimed", async () => {
@@ -575,7 +597,7 @@ describe("AssetService", () => {
       const stale = await repositories.assetRepo.insert({
         status: AssetStatus.ACTIVE,
         deletedAt: null,
-        bucket: ASSET_BUCKET,
+        bucket: ASSET_STORAGE,
         key: "assets/gone.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -633,7 +655,7 @@ describe("AssetService", () => {
         .unwrap();
 
       expect(request).toMatchObject({
-        url: `memory://${UPLOAD_BUCKET}/${UPLOAD_KEY}`,
+        url: `memory://${UPLOAD_STORAGE}/${UPLOAD_KEY}`,
         method: "PUT",
         headers: { "content-type": claims.mimeType },
       });
@@ -659,10 +681,51 @@ describe("AssetService", () => {
   describe("createDownloadUrl", () => {
     /** The asset bucket kept public, for the access-policy cases. */
     const createPublicBuckets = () => ({
-      [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
-      [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET, {
+      [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+      [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE, {
         access: BucketAccessPolicy.PUBLIC,
       }),
+    });
+
+    /** Promotes the uploaded object, so the download reads the row finalize wrote. */
+    const givenPromotedAsset = async (
+      service: AssetService<AssetServiceContext>,
+      buckets: ReturnType<typeof createBuckets>,
+    ) => {
+      await givenUploadedObject(buckets);
+      return service
+        .promote({
+          uploadKey: UPLOAD_KEY,
+          destinationBucket: ASSET_BUCKET,
+          destinationKey: DESTINATION_KEY,
+          ...claims,
+        })
+        .unwrap();
+    };
+
+    it("signs a download for an asset promoted into a private bucket", async () => {
+      const { service, buckets } = givenService();
+      const asset = await givenPromotedAsset(service, buckets);
+
+      const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
+
+      expect(download).toMatchObject({
+        type: "signed",
+        url: `memory://${ASSET_STORAGE}/${DESTINATION_KEY}`,
+        method: "GET",
+      });
+    });
+
+    it("hands out a public url for an asset promoted into a public bucket", async () => {
+      const { service, buckets } = givenService(createPublicBuckets());
+      const asset = await givenPromotedAsset(service, buckets);
+
+      const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
+
+      expect(download).toEqual({
+        type: "public",
+        url: `memory://${ASSET_STORAGE}/${DESTINATION_KEY}`,
+      });
     });
 
     it("signs a url for a private bucket", async () => {
@@ -673,7 +736,7 @@ describe("AssetService", () => {
       if (download.type !== "signed") throw new Error("expected a signed url");
 
       expect(download).toMatchObject({
-        url: `memory://${ASSET_BUCKET}/${asset.key}`,
+        url: `memory://${ASSET_STORAGE}/${asset.key}`,
         method: "GET",
       });
       expect(Date.parse(download.expiresAt)).toBeGreaterThan(Date.now());
@@ -687,7 +750,28 @@ describe("AssetService", () => {
 
       expect(download).toEqual({
         type: "public",
-        url: `memory://${ASSET_BUCKET}/${asset.key}`,
+        url: `memory://${ASSET_STORAGE}/${asset.key}`,
+      });
+    });
+
+    it("resolves the definition key mapped to the storage name an asset records", async () => {
+      // A real deployment maps `assets` to `cargohelm-public`. The extra key equals that storage
+      // name, so a lookup by definition key would hand out the wrong bucket.
+      const buckets = {
+        [UPLOAD_BUCKET]: createMemoryBucketConfig("cargohelm-uploads"),
+        [ASSET_BUCKET]: createMemoryBucketConfig("cargohelm-public", {
+          access: BucketAccessPolicy.PUBLIC,
+        }),
+        "cargohelm-public": createMemoryBucketConfig("cargohelm-shadow"),
+      };
+      const { service, repositories } = givenService(buckets);
+      const asset = await givenAsset(repositories, buckets, { bucket: "cargohelm-public" });
+
+      const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
+
+      expect(download).toEqual({
+        type: "public",
+        url: `memory://cargohelm-public/${asset.key}`,
       });
     });
 
@@ -699,10 +783,10 @@ describe("AssetService", () => {
       }
 
       const { service, buckets, repositories } = givenService({
-        [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
+        [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
         [ASSET_BUCKET]: {
           access: BucketAccessPolicy.PUBLIC,
-          storage: new NoPublicUrlBucket(ASSET_BUCKET),
+          storage: new NoPublicUrlBucket(ASSET_STORAGE),
         },
       });
       const asset = await givenAsset(repositories, buckets);
@@ -739,7 +823,7 @@ describe("AssetService", () => {
       ).rejects.toMatchObject({
         code: ServiceErrorCode.PRECONDITION_FAILED,
         message: "Bucket not found",
-        details: { key: "nowhere" },
+        details: { storageName: "nowhere", knownBuckets: [UPLOAD_STORAGE, ASSET_STORAGE] },
       });
     });
   });
