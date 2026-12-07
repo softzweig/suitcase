@@ -55,7 +55,16 @@ server, and in production.
 | **Bucket**   | A configured storage adapter plus its access policy. Every definition has an `upload` bucket for sessions in flight. |
 | **Kind**     | An app-wide unique string such as `avatar` or `companyDocument`. A definition maps local names to kinds.             |
 | **Resource** | A row: `id`, `kind`, `owner`, `label`, `fileName`, `metadata`, timestamps, and an `assetId`.                         |
-| **Asset**    | The physical object: content hash, size, MIME type, key, and storage bucket.                                         |
+| **Asset**    | The physical object: content hash, size, MIME type, key, and bucket key.                                            |
+
+Asset rows persist the bucket's **definition key**, NOT the physical storage name. A resource and
+its asset name the same key, and the active definition maps it to the backend. That keeps rows
+independent of infrastructure names and lets each key carry its own access policy.
+
+<Aside type="note" title="Changed in suitcase-server 2.x">
+  Before 2.x, asset rows stored the physical storage bucket name. From 2.x they store the definition
+  key, which the active definition maps to the adapter.
+</Aside>
 
 One asset can back many resources. Uploading the same bytes twice reuses the asset, so the second
 resource points at the same asset row instead of storing another copy of the object.
@@ -85,7 +94,8 @@ Suitcase treats the content hash as the identity of the bytes. With the default 
 
 </Steps>
 
-Lookups are scoped to the kind's bucket. Two kinds that use different buckets do not share bytes.
+Lookups are scoped to the kind's bucket key. Two kinds that use different keys do not share bytes,
+even when the keys point at the same physical storage.
 
 This is also why deletes are two steps. Removing a resource only marks its asset when no other
 resource points at it. A background purge then removes the object. Shared bytes survive until the

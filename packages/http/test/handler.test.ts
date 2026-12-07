@@ -124,6 +124,9 @@ test("blames itself, not the caller, for a payload that does not fit", async () 
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 
 /** What the client claims about the file; every upload here sends the same one. */
 const claims = {
@@ -138,10 +141,10 @@ const claims = {
  * A real server — definition, services, api — on in-memory adapters, wired the way a deployment
  * wires it. Only the adapters are stand-ins; everything the handler talks to is production code.
  */
-const givenEndpoints = (): ServiceOperations => {
+const givenEndpoints = async (): Promise<ServiceOperations> => {
   const buckets = {
-    [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_BUCKET),
-    [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET),
+    [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+    [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
   };
 
   const definition = Suitcase.withBuckets(buckets).withResources(({ owner, read, resource }) => {
@@ -163,10 +166,12 @@ const givenEndpoints = (): ServiceOperations => {
 
   const repositories = createMemoryRepositories();
 
-  return createSuitcaseServer(definition, {
-    repositories,
-    transaction: repositories.transaction,
-  }).forExecution({}).operations;
+  return (
+    await createSuitcaseServer(definition, {
+      repositories,
+      transaction: repositories.transaction,
+    })
+  ).forExecution({}).operations;
 };
 
 describe("against a real server", () => {

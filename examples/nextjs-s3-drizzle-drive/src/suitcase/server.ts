@@ -4,7 +4,7 @@ import { adapters } from "../db";
 import { DEFAULT_USER } from "../user";
 import { definition } from "./definition";
 
-export const server = createSuitcaseServer(definition, adapters);
+export const server = await createSuitcaseServer(definition, adapters);
 
 /** Stands in for a verified session: a real app validates a token here, not a header. */
 const userFrom = (request: Request) => request.headers.get("x-user")?.trim() || DEFAULT_USER;

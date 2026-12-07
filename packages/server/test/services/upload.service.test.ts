@@ -25,6 +25,9 @@ import {
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 
 /** What a client claims about the file it is about to upload. */
 const claims = {
@@ -52,10 +55,10 @@ const onResolveOwner = vi.fn(() => ({ companyId: "c_1", folder: "root" }));
 
 const createBuckets = (cleanupUploads?: UploadCleanupPolicy) => ({
   [UPLOAD_BUCKET]: {
-    ...createMemoryBucketConfig(UPLOAD_BUCKET),
+    ...createMemoryBucketConfig(UPLOAD_STORAGE),
     ...(cleanupUploads ? { cleanupUploads } : {}),
   },
-  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_BUCKET),
+  [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
 });
 
 /**
@@ -167,7 +170,7 @@ const recordingJobs = () => {
 };
 
 /** A service on a fresh in-memory backend, wired the way a server would wire it. */
-const givenService = (
+const givenService = async (
   options: Readonly<{
     createUploadKey?: (uploadId: string) => string;
     cleanupUploads?: UploadCleanupPolicy;
@@ -184,11 +187,23 @@ const givenService = (
 
   const jobs = recordingJobs();
   const assetService = new AssetService<AssetServiceContext>(
-    { ...repositories, definition, jobs: jobs.queue, isInTransaction: false, toServiceFailure },
+    {
+      ...repositories,
+      definition,
+      jobs: jobs.queue,
+      isInTransaction: false,
+      toServiceFailure,
+    },
     transaction,
   );
   const resourceService = new ResourceService<Definition, ResourceServiceContext>(
-    { ...repositories, definition, assetService, isInTransaction: false, toServiceFailure },
+    {
+      ...repositories,
+      definition,
+      assetService,
+      isInTransaction: false,
+      toServiceFailure,
+    },
     transaction,
   );
 
@@ -213,7 +228,7 @@ const givenService = (
   };
 };
 
-type Given = ReturnType<typeof givenService>;
+type Given = Awaited<ReturnType<typeof givenService>>;
 
 /** What a caller hands `initialize`, so the overrides stay checked against the real signature. */
 type StartInput = Parameters<UploadService<Definition, UploadServiceContext>["initialize"]>[0];
@@ -318,7 +333,7 @@ beforeEach(() => {
 describe("UploadService", () => {
   describe("initialize", () => {
     it("opens a pending session carrying what the client claimed", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given, {
         claims: claimSet({ metadata: { source: "test" } }),
@@ -339,7 +354,7 @@ describe("UploadService", () => {
     });
 
     it("refuses metadata the kind's schema rejects", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(
         initializeUpload(given, { claims: claimSet({ metadata: { source: 42 } }) }).unwrap(),
@@ -350,7 +365,7 @@ describe("UploadService", () => {
     });
 
     it("refuses omitted metadata when the kind's schema requires it", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(
         initializeUpload(given, { claims: claimSet({ metadata: undefined }) }).unwrap(),
@@ -361,7 +376,7 @@ describe("UploadService", () => {
     });
 
     it("accepts omitted metadata when the kind's schema allows undefined", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given, {
         claims: claimSet({ metadata: undefined }),
@@ -372,7 +387,7 @@ describe("UploadService", () => {
     });
 
     it("refuses metadata for a kind that declares no schema", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(
         initializeUpload(given, {
@@ -386,7 +401,7 @@ describe("UploadService", () => {
     });
 
     it("awaits an async decorator and stores its resolved value", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given, {
         claims: claimSet({ metadata: { source: "web" } }),
@@ -406,7 +421,7 @@ describe("UploadService", () => {
     });
 
     it("stores server-owned metadata without a client schema", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given, {
         claims: claimSet({ metadata: undefined }),
@@ -419,7 +434,7 @@ describe("UploadService", () => {
     });
 
     it("does not reuse a resource whose metadata differs", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given);
       await givenResource(given, { assetId: asset.id, metadata: { source: "theirs" } });
 
@@ -432,7 +447,7 @@ describe("UploadService", () => {
     });
 
     it("reuses a resource whose metadata matches", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given);
       const resource = await givenResource(given, {
         assetId: asset.id,
@@ -448,7 +463,7 @@ describe("UploadService", () => {
     });
 
     it("reuses using the decorated metadata", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given);
       const resource = await givenResource(given, {
         assetId: asset.id,
@@ -469,7 +484,7 @@ describe("UploadService", () => {
       { label: "an hour by default", expiresInSeconds: undefined, seconds: 3600 },
       { label: "the caller's window", expiresInSeconds: 60, seconds: 60 },
     ])("stamps $label", async ({ expiresInSeconds, seconds }) => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given, { expiresInSeconds }).unwrap();
 
@@ -480,7 +495,7 @@ describe("UploadService", () => {
     });
 
     it("hands the client a presigned URL for the object it is about to upload", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given).unwrap();
 
@@ -488,7 +503,7 @@ describe("UploadService", () => {
     });
 
     it("refuses claims the kind's intent schema rejects", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(
         initializeUpload(given, { claims: claimSet({ intent: { folder: "docs" } }) }).unwrap(),
@@ -499,7 +514,7 @@ describe("UploadService", () => {
     });
 
     it("accepts a file exactly at the kind's maximum size", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given, { claims: claimSet({ size: 1_000 }) }).unwrap();
 
@@ -507,7 +522,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a file over the kind's maximum size", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(
         initializeUpload(given, { claims: claimSet({ size: 1_001 }) }).unwrap(),
@@ -518,7 +533,7 @@ describe("UploadService", () => {
     });
 
     it("refuses an unsupported MIME type", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(
         initializeUpload(given, { claims: claimSet({ mimeType: "text/plain" }) }).unwrap(),
@@ -529,7 +544,7 @@ describe("UploadService", () => {
     });
 
     it("asks the kind whether it accepts this upload, with the owner it resolved", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await initializeUpload(given).unwrap();
 
@@ -542,7 +557,7 @@ describe("UploadService", () => {
     });
 
     it("refuses an upload the kind's accept hook rejects", async () => {
-      const given = givenService();
+      const given = await givenService();
       onAccept.mockReturnValue(false);
 
       await expect(initializeUpload(given).unwrap()).rejects.toMatchObject({
@@ -553,7 +568,7 @@ describe("UploadService", () => {
     });
 
     it("drops the session when the owner authorizer denies the upload", async () => {
-      const given = givenService();
+      const given = await givenService();
       onAuthorize.mockReturnValue(false);
 
       await expect(initializeUpload(given).unwrap()).rejects.toMatchObject({
@@ -565,7 +580,7 @@ describe("UploadService", () => {
     });
 
     it("does not reuse a resource that belongs to another owner", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given);
       await givenResource(given, { assetId: asset.id, owner: { userId: "u_2" } });
 
@@ -575,7 +590,7 @@ describe("UploadService", () => {
     });
 
     it("resolves the owner through the kind's contract, claims included", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       const result = await initializeUpload(given, {
         kind: "companyDocument",
@@ -596,7 +611,7 @@ describe("UploadService", () => {
     });
 
     it("reauthorizes the upload against the candidate it found", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given);
       const resource = await givenResource(given, {
         assetId: asset.id,
@@ -615,7 +630,7 @@ describe("UploadService", () => {
     });
 
     it("reuses the resource the policy points at", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given);
       const resource = await givenResource(given, {
         assetId: asset.id,
@@ -635,7 +650,7 @@ describe("UploadService", () => {
     });
 
     it("reuses the duplicate the asset service finds", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given);
       const resource = await givenResource(given, {
         assetId: asset.id,
@@ -652,7 +667,7 @@ describe("UploadService", () => {
     });
 
     it("does not reuse an asset a purge claimed", async () => {
-      const given = givenService();
+      const given = await givenService();
       const asset = await givenAsset(given, { status: AssetStatus.PURGING });
       await givenResource(given, { assetId: asset.id });
 
@@ -663,7 +678,7 @@ describe("UploadService", () => {
     });
 
     it("still asks for an upload when a duplicate asset has no resource", async () => {
-      const given = givenService();
+      const given = await givenService();
       await givenAsset(given);
 
       const result = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
@@ -672,7 +687,7 @@ describe("UploadService", () => {
     });
 
     it("refuses an owner the kind's schema rejects", async () => {
-      const given = givenService();
+      const given = await givenService();
       onResolveUser.mockReturnValueOnce({ userId: 42 } as unknown as { userId: string });
 
       await expect(initializeUpload(given).unwrap()).rejects.toMatchObject({
@@ -685,7 +700,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a kind the definition does not declare", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(initializeUpload(given, { kind: "ghost" }).unwrap()).rejects.toMatchObject({
         code: ServiceErrorCode.NOT_FOUND,
@@ -693,7 +708,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a kind that is never uploaded", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(initializeUpload(given, { kind: "privateNote" }).unwrap()).rejects.toMatchObject(
         {
@@ -704,7 +719,7 @@ describe("UploadService", () => {
     });
 
     it("drops the session when the upload cannot be prepared", async () => {
-      const given = givenService({
+      const given = await givenService({
         createUploadKey: () => {
           throw new Error("no key for you");
         },
@@ -718,7 +733,7 @@ describe("UploadService", () => {
 
   describe("finalize", () => {
     it("refuses a session that does not exist", async () => {
-      const given = givenService();
+      const given = await givenService();
 
       await expect(finalizeUpload(given, crypto.randomUUID()).unwrap()).rejects.toMatchObject({
         code: ServiceErrorCode.NOT_FOUND,
@@ -726,7 +741,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a session another finalize already claimed", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { status: "processing" });
 
       await expect(finalizeUpload(given, session.id).unwrap()).rejects.toMatchObject({
@@ -735,7 +750,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a second finalize of a session it already completed", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -747,7 +762,7 @@ describe("UploadService", () => {
     });
 
     it("lets exactly one of two competing finalizes win", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -768,7 +783,7 @@ describe("UploadService", () => {
     });
 
     it("promotes the upload into the kind's bucket and completes the session", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { metadata: { source: "test" } });
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -800,7 +815,7 @@ describe("UploadService", () => {
     });
 
     it("queues removal of the upload bucket object once the session completes", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -812,7 +827,7 @@ describe("UploadService", () => {
     });
 
     it("stores the asset under the key the kind generates", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { kind: "keyedAvatar" });
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -832,7 +847,7 @@ describe("UploadService", () => {
     });
 
     it("keeps the key an existing asset already stores instead of generating a new one", async () => {
-      const given = givenService();
+      const given = await givenService();
       const existing = await givenAsset(given, { key: "existing/cat.png" });
       const session = await givenSession(given, { kind: "keyedAvatar" });
       await givenUploadedObject(given, `uploads/${session.id}`);
@@ -846,7 +861,7 @@ describe("UploadService", () => {
     });
 
     it("strips a leading slash from a generated key", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { kind: "slashAvatar" });
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -860,7 +875,7 @@ describe("UploadService", () => {
     });
 
     it("uses the configured upload key when queuing cleanup", async () => {
-      const given = givenService({ createUploadKey: (uploadId) => `pending/${uploadId}` });
+      const given = await givenService({ createUploadKey: (uploadId) => `pending/${uploadId}` });
       const session = await givenSession(given);
       await givenUploadedObject(given, `pending/${session.id}`);
 
@@ -872,7 +887,7 @@ describe("UploadService", () => {
     });
 
     it("leaves upload cleanup to the bucket lifecycle when configured", async () => {
-      const given = givenService({ cleanupUploads: UploadCleanupPolicy.BUCKET_LIFECYCLE });
+      const given = await givenService({ cleanupUploads: UploadCleanupPolicy.BUCKET_LIFECYCLE });
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -885,7 +900,7 @@ describe("UploadService", () => {
     });
 
     it("runs the kind's finalize hook with the owner and intent it decided on", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -903,7 +918,7 @@ describe("UploadService", () => {
     });
 
     it("leaves the intent out of the hook when the session carries none", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, {
         kind: "companyDocument",
         owner: { companyId: "c_1", folder: "root" },
@@ -917,7 +932,7 @@ describe("UploadService", () => {
     });
 
     it("consults the kind's accept hook at each stage of the lifecycle", async () => {
-      const given = givenService();
+      const given = await givenService();
       const started = await initializeUpload(given).unwrap();
       await givenUploadedObject(given, `uploads/${started.upload.id}`);
 
@@ -928,7 +943,7 @@ describe("UploadService", () => {
     });
 
     it("attaches the resource that already holds the bytes instead of promoting again", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       const asset = await givenAsset(given);
       const resource = await givenResource(given, { assetId: asset.id });
@@ -948,7 +963,7 @@ describe("UploadService", () => {
     });
 
     it("creates a resource when the bytes match but the metadata does not", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { metadata: { source: "mine" } });
       await givenUploadedObject(given, `uploads/${session.id}`);
       const asset = await givenAsset(given);
@@ -968,7 +983,7 @@ describe("UploadService", () => {
     });
 
     it("attaches the resource an exact policy points at, without promoting the object", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       const asset = await givenAsset(given);
       const resource = await givenResource(given, { assetId: asset.id });
@@ -985,7 +1000,7 @@ describe("UploadService", () => {
     });
 
     it("attaches the resource an earlier finalize created for the same bytes", async () => {
-      const given = givenService();
+      const given = await givenService();
       const first = await givenSession(given);
       await givenUploadedObject(given, `uploads/${first.id}`);
       await finalizeUpload(given, first.id).unwrap();
@@ -1004,7 +1019,7 @@ describe("UploadService", () => {
     });
 
     it("does not reuse a resource whose asset was recorded with another MIME type", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
       const asset = await givenAsset(given, { mimeType: "text/plain" });
@@ -1026,7 +1041,7 @@ describe("UploadService", () => {
     });
 
     it("creates a resource of its own when the duplicate has none of the same kind", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       const asset = await givenAsset(given);
       await givenResource(given, { assetId: asset.id, kind: "companyDocument" });
@@ -1044,7 +1059,7 @@ describe("UploadService", () => {
     });
 
     it("completes a session of a kind that declares no upload", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { kind: "privateNote" });
       await givenUploadedObject(given, `uploads/${session.id}`);
 
@@ -1058,7 +1073,7 @@ describe("UploadService", () => {
     });
 
     it("keeps the session pending when the owner authorizer denies the upload", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       onAuthorize.mockReturnValue(false);
 
@@ -1076,7 +1091,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a session whose owner does not match the kind's schema", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { owner: { companyId: "c_1" } });
 
       await expect(finalizeUpload(given, session.id).unwrap()).rejects.toMatchObject({
@@ -1086,7 +1101,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a session whose kind the definition does not declare", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { kind: "ghost" });
 
       await expect(finalizeUpload(given, session.id).unwrap()).rejects.toMatchObject({
@@ -1096,7 +1111,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a session whose window has closed", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, {
         expiresAt: new Date(Date.now() - 1_000).toISOString(),
       });
@@ -1109,7 +1124,7 @@ describe("UploadService", () => {
     });
 
     it("re-verifies the kind's constraints against what the session recorded", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { size: 1_001 });
 
       await expect(finalizeUpload(given, session.id).unwrap()).rejects.toMatchObject({
@@ -1119,7 +1134,7 @@ describe("UploadService", () => {
     });
 
     it("re-verifies the MIME type recorded on the session", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given, { mimeType: "text/plain" });
 
       await expect(finalizeUpload(given, session.id).unwrap()).rejects.toMatchObject({
@@ -1129,7 +1144,7 @@ describe("UploadService", () => {
     });
 
     it("refuses a session whose intent no longer fits the kind's schema", async () => {
-      const given = givenService();
+      const given = await givenService();
       // Written under an older contract: the kind now asks for a folderId.
       const session = await givenSession(given, { intent: { folder: "docs" } });
 
@@ -1143,7 +1158,7 @@ describe("UploadService", () => {
     });
 
     it("refuses an upload the kind's accept hook turns down at finalize", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
       onAccept.mockReturnValue(false);
@@ -1161,7 +1176,7 @@ describe("UploadService", () => {
     });
 
     it("surfaces a failure from the kind's finalize hook", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
       onFinalize.mockRejectedValue(new Error("hook exploded"));
@@ -1179,7 +1194,7 @@ describe("UploadService", () => {
     });
 
     it("lets the client finalize again after an attempt failed", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`);
       onFinalize.mockRejectedValueOnce(new Error("hook exploded"));
@@ -1196,7 +1211,7 @@ describe("UploadService", () => {
     });
 
     it("keeps a resource it reused when the finalize hook fails", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       const asset = await givenAsset(given);
       const resource = await givenResource(given, { assetId: asset.id });
@@ -1210,7 +1225,7 @@ describe("UploadService", () => {
     });
 
     it("keeps a resource an earlier upload created when a later one fails", async () => {
-      const given = givenService();
+      const given = await givenService();
       const first = await givenSession(given);
       await givenUploadedObject(given, `uploads/${first.id}`);
       await finalizeUpload(given, first.id).unwrap();
@@ -1229,7 +1244,7 @@ describe("UploadService", () => {
     });
 
     it("fails when the stored object does not match the session's claims", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
       await givenUploadedObject(given, `uploads/${session.id}`, { contentType: "text/plain" });
 
@@ -1242,7 +1257,7 @@ describe("UploadService", () => {
     });
 
     it("keeps the session pending when the client never stored the object", async () => {
-      const given = givenService();
+      const given = await givenService();
       const session = await givenSession(given);
 
       // The session records what the client claimed, but nothing was ever uploaded for it.

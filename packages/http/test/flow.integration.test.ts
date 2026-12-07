@@ -55,9 +55,10 @@ describe("the upload flow", () => {
     if (entry.url.type !== "signed") throw new Error("Expected a signed url.");
 
     // The link points at the asset the upload was promoted to, and the object is there.
-    expect(entry.url.url).toMatch(/^memory:\/\/assets\//);
+    const assetsBucket = app.assets.getName();
+    expect(entry.url.url).toMatch(new RegExp(`^memory://${assetsBucket}/`));
 
-    const key = entry.url.url.replace("memory://assets/", "");
+    const key = entry.url.url.replace(`memory://${assetsBucket}/`, "");
     await expect(app.assets.get(key)).resolves.toMatchObject({ key, size: 1_024 });
   });
 

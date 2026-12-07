@@ -43,19 +43,20 @@ export interface Stack {
   readonly user: { userId: string };
 }
 
-/** The bucket uploads land in before they are promoted; every definition needs one. */
-const UPLOAD_BUCKET = "upload";
-
 /** The bucket the resources' assets live in. */
 const ASSET_BUCKET = "assets";
+
+/** Storage names deliberately differ from the definition keys, as a real deployment's do. */
+const UPLOAD_STORAGE = "suitcase-test-upload";
+const ASSET_STORAGE = "suitcase-test-assets";
 
 /** The signed-in user every request runs as, unless the app is built for another. */
 export const DEFAULT_USER_ID = "u_1";
 
 /** One upload bucket and one assets bucket, fresh for every app. */
 export const createExampleBuckets = () => ({
-  upload: createMemoryBucketConfig(UPLOAD_BUCKET),
-  assets: createMemoryBucketConfig(ASSET_BUCKET),
+  upload: createMemoryBucketConfig(UPLOAD_STORAGE),
+  assets: createMemoryBucketConfig(ASSET_STORAGE),
 });
 
 /**
@@ -143,13 +144,13 @@ const sha256Hex = async (bytes: ArrayBuffer) => {
  * the adapters and the client's two environment hooks are stand-ins; every call between them is
  * production code, serialized through `Request`/`Response` as it would cross the wire.
  */
-export const createExampleStack = (
+export const createExampleStack = async (
   buckets: ExampleBuckets,
   definition: ExampleDefinition,
   adapters: ServerAdapters,
   user: { userId: string },
-): Stack => {
-  const server = createSuitcaseServer(definition, adapters);
+): Promise<Stack> => {
+  const server = await createSuitcaseServer(definition, adapters);
   const handler = createHttpHandler(() => server.forExecution({ userId: user.userId }).operations);
 
   const transfers: string[] = [];
@@ -194,7 +195,11 @@ export const createExampleStack = (
 };
 
 /** The app on in-memory adapters: no infrastructure, so the fastest way to run the whole flow. */
-export const createExampleApp = ({ userId = DEFAULT_USER_ID }: { userId?: string } = {}): Stack => {
+export const createExampleApp = async ({
+  userId = DEFAULT_USER_ID,
+}: {
+  userId?: string;
+} = {}): Promise<Stack> => {
   const buckets = createExampleBuckets();
   const definition = createExampleDefinition(buckets);
 

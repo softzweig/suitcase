@@ -10,7 +10,12 @@ export const UPLOAD_BUCKET_KEY = "upload" as const;
 export const DEFAULT_UPLOAD_CLEANUP_POLICY = UploadCleanupPolicy.DELETE_AFTER_FINALIZE;
 
 /**
- * The buckets a definition declares, keyed by the name resources are stored under.
+ * The buckets a definition declares, keyed by the name resources are declared under.
+ *
+ * The key is the identity: resource definitions and asset rows both name it, and the active
+ * definition maps it to the bucket adapter. The adapter's `getName()` is a physical detail and is
+ * not persisted on assets. Multiple keys may point at one physical bucket, each keeping its own
+ * access policy and config; the key decides which one applies.
  *
  * An entry is a promise while the bucket is still being set up, so readers await it.
  * Every definition has an upload bucket: uploads land there until they are promoted.

@@ -40,7 +40,7 @@ const ASSET: Asset = {
   hashAlgorithm: "sha256",
   size: 42,
   mimeType: "image/png",
-  bucket: ASSET_STORAGE,
+  bucket: ASSET_BUCKET,
   key: "assets/cat.png",
   createdAt: NOW,
   updatedAt: null,
@@ -186,7 +186,7 @@ const recordingJobs = () => {
 };
 
 /** A resource service on a fresh in-memory backend, plus the rows it writes. */
-const givenService = (
+const givenService = async (
   def: Definition = definition,
   options: Readonly<{ limit?: number; expirationInSeconds?: number }> = {},
 ) => {
@@ -224,13 +224,13 @@ const givenService = (
 
 /** Inserts a resource, letting the in-memory backend generate its id. */
 const givenResource = (
-  repositories: ReturnType<typeof givenService>["repositories"],
+  repositories: Awaited<ReturnType<typeof givenService>>["repositories"],
   overrides: Partial<EntityInsert<Resource>> = {},
 ) => repositories.resourceRepo.insert({ ...resourceData(), ...overrides });
 
 /** Inserts the asset a resource row points at, so the join can find it. */
 const givenAsset = (
-  repositories: ReturnType<typeof givenService>["repositories"],
+  repositories: Awaited<ReturnType<typeof givenService>>["repositories"],
   overrides: Partial<Asset> = {},
 ) => repositories.assetRepo.insert({ ...ASSET, ...overrides });
 
@@ -246,7 +246,7 @@ beforeEach(() => {
 describe("ResourceService", () => {
   describe("createOrResource", () => {
     it("creates a resource when none matches", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
 
       await expect(service.createOrResource(resourceData()).unwrap()).resolves.toMatchObject({
         created: true,
@@ -257,7 +257,7 @@ describe("ResourceService", () => {
     });
 
     it("returns the existing resource for an identical request", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const existing = await givenResource(repositories);
 
       await expect(service.createOrResource(resourceData()).unwrap()).resolves.toEqual({
@@ -268,7 +268,7 @@ describe("ResourceService", () => {
     });
 
     it("ignores fields outside the duplicate identity", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const existing = await givenResource(repositories);
 
       await expect(
@@ -279,7 +279,7 @@ describe("ResourceService", () => {
     });
 
     it("creates a resource for another kind", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await expect(service.createOrResource(resourceData()).unwrap()).resolves.toMatchObject({
         created: true,
       });
@@ -293,7 +293,7 @@ describe("ResourceService", () => {
     });
 
     it("creates a resource for another owner", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await expect(service.createOrResource(resourceData()).unwrap()).resolves.toMatchObject({
         created: true,
       });
@@ -305,7 +305,7 @@ describe("ResourceService", () => {
     });
 
     it("creates a resource for different metadata", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await expect(
         service.createOrResource(resourceData({ metadata: { tag: 1 } })).unwrap(),
       ).resolves.toMatchObject({ created: true });
@@ -317,7 +317,7 @@ describe("ResourceService", () => {
     });
 
     it("rejects a kind that is not defined", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
 
       await expect(
         service.createOrResource(resourceData({ kind: "unlisted" })).unwrap(),
@@ -330,7 +330,7 @@ describe("ResourceService", () => {
     });
 
     it("rejects an owner that does not match the kind's schema", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
 
       await expect(
         service.createOrResource(resourceData({ kind: "companyDocument" })).unwrap(),
@@ -346,7 +346,7 @@ describe("ResourceService", () => {
   describe("update", () => {
     it("patches the row and hands the owner both sides of the change", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories);
       const delta = { id: row.id, label: "renamed" };
       const patched = { ...row, label: "renamed", updatedAt: expect.any(String) };
@@ -365,7 +365,7 @@ describe("ResourceService", () => {
 
     it("ignores identity fields a caller smuggles into the delta", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories);
       const delta = { id: row.id, kind: "companyDocument" } as ResourceUpdate;
 
@@ -380,7 +380,7 @@ describe("ResourceService", () => {
 
     it("validates and stores a metadata patch", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories);
 
       await expect(
@@ -390,7 +390,7 @@ describe("ResourceService", () => {
 
     it("clears metadata when the patch is null", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories, { metadata: { tags: ["a"] } });
 
       await expect(
@@ -400,7 +400,7 @@ describe("ResourceService", () => {
 
     it("rejects a metadata patch the kind's schema rejects", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories);
 
       await expect(
@@ -419,7 +419,7 @@ describe("ResourceService", () => {
 
     it("rejects metadata for a kind that declares no schema", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories, { kind: "plainNote" });
 
       await expect(
@@ -432,7 +432,7 @@ describe("ResourceService", () => {
 
     it("decorates a metadata update with the update action", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories, {
         kind: "companyDocument",
         owner: { companyId: "c_1" },
@@ -454,7 +454,7 @@ describe("ResourceService", () => {
 
     it("leaves metadata and the decorator alone when the patch omits metadata", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories, {
         kind: "companyDocument",
         owner: { companyId: "c_1" },
@@ -469,7 +469,7 @@ describe("ResourceService", () => {
     });
 
     it("reports an unknown id without authorizing", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const id = crypto.randomUUID();
 
       await expect(
@@ -485,7 +485,7 @@ describe("ResourceService", () => {
       { result: false, message: "Not permitted" },
       { result: "not yours" as const, message: "not yours" },
     ])("rolls the patch back when the owner denies ($result)", async ({ result, message }) => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories);
       onOwnerAuthorize.mockReturnValue(result);
 
@@ -499,7 +499,7 @@ describe("ResourceService", () => {
   describe("delete", () => {
     it("removes and returns the row", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const row = await givenResource(repositories);
 
       await expect(service.delete({ execution, resourceId: row.id }).unwrap()).resolves.toEqual(
@@ -517,7 +517,7 @@ describe("ResourceService", () => {
 
     it("marks the asset once its last resource is gone", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories, jobs } = givenService();
+      const { service, repositories, jobs } = await givenService();
       const asset = await givenAsset(repositories);
       const row = await givenResource(repositories, { assetId: asset.id });
 
@@ -532,7 +532,7 @@ describe("ResourceService", () => {
 
     it("keeps the asset while another resource still points at it", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service, repositories, jobs } = givenService();
+      const { service, repositories, jobs } = await givenService();
       const asset = await givenAsset(repositories);
       const doomed = await givenResource(repositories, { assetId: asset.id });
       await givenResource(repositories, { assetId: asset.id, owner: { userId: "u_2" } });
@@ -547,7 +547,7 @@ describe("ResourceService", () => {
     });
 
     it("reports an unknown id without authorizing", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const id = crypto.randomUUID();
 
       await expect(service.delete({ execution, resourceId: id }).unwrap()).rejects.toMatchObject({
@@ -559,7 +559,7 @@ describe("ResourceService", () => {
 
     it("restores the row when the owner denies", async () => {
       onOwnerAuthorize.mockReturnValue(false);
-      const { service, repositories, jobs } = givenService();
+      const { service, repositories, jobs } = await givenService();
       const row = await givenResource(repositories);
 
       await expect(
@@ -577,7 +577,7 @@ describe("ResourceService", () => {
 
     it("passes when the owner authorizer approves", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service } = givenService();
+      const { service } = await givenService();
       const resource = resourceRow();
 
       await expect(
@@ -598,7 +598,7 @@ describe("ResourceService", () => {
     });
 
     it("rejects a resource whose owner does not match the kind's schema", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const resource = resourceRow({ owner: { companyId: "c_1" } });
 
       await expect(
@@ -612,7 +612,7 @@ describe("ResourceService", () => {
 
     it("finds a kind whose local map key is an alias", async () => {
       onOwnerAuthorize.mockReturnValue(true);
-      const { service } = givenService(aliasedDefinition);
+      const { service } = await givenService(aliasedDefinition);
 
       await expect(
         service.authorizeMutation({ execution, event: event(resourceRow()) }).unwrap(),
@@ -621,7 +621,7 @@ describe("ResourceService", () => {
     });
 
     it("rejects an unknown kind without authorizing", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const resource = resourceRow({ kind: "unknown" });
 
       await expect(
@@ -640,7 +640,7 @@ describe("ResourceService", () => {
       { result: "not yours" as const, message: "not yours" },
     ])("rejects when the owner denies ($result)", async ({ result, message }) => {
       onOwnerAuthorize.mockReturnValue(result);
-      const { service } = givenService();
+      const { service } = await givenService();
 
       await expect(
         service.authorizeMutation({ execution, event: event(resourceRow()) }).unwrap(),
@@ -650,7 +650,7 @@ describe("ResourceService", () => {
 
   describe("listReadable", () => {
     it("returns the readable resources with their assets attached", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const asset = await givenAsset(repositories);
       const first = await givenResource(repositories);
       const denied = await givenResource(repositories);
@@ -664,7 +664,7 @@ describe("ResourceService", () => {
     });
 
     it("requires the claim a kind declares", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await givenAsset(repositories);
       const document = await givenResource(repositories, { kind: "companyDocument" });
 
@@ -678,7 +678,7 @@ describe("ResourceService", () => {
     });
 
     it("drops resources whose asset row is gone", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const orphan = await givenResource(repositories);
 
       await expect(
@@ -689,7 +689,7 @@ describe("ResourceService", () => {
 
   describe("resolve", () => {
     it("resolves a readable resource into an entry with its naming and link", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await givenAsset(repositories);
       const resource = await givenResource(repositories);
 
@@ -707,7 +707,7 @@ describe("ResourceService", () => {
     });
 
     it("reports an unknown id as not found", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const missing = crypto.randomUUID();
 
       await expect(
@@ -716,7 +716,7 @@ describe("ResourceService", () => {
     });
 
     it("reports an unreadable resource exactly like a missing one", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await givenAsset(repositories);
       const resource = await givenResource(repositories);
       onAvatarRead.mockReturnValue(false);
@@ -727,7 +727,7 @@ describe("ResourceService", () => {
     });
 
     it("reports a resource whose asset row is gone as not found", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const orphan = await givenResource(repositories);
 
       await expect(
@@ -736,7 +736,7 @@ describe("ResourceService", () => {
     });
 
     it("answers with unresolved entries only, instead of failing the call", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await givenAsset(repositories);
       const unreadable = await givenResource(repositories);
       const missing = crypto.randomUUID();
@@ -751,7 +751,7 @@ describe("ResourceService", () => {
     });
 
     it("keeps the entries in requested order across kinds", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await givenAsset(repositories);
       const document = await givenResource(repositories, { kind: "companyDocument" });
       const avatar = await givenResource(repositories);
@@ -771,7 +771,7 @@ describe("ResourceService", () => {
     });
 
     it("collapses a repeated id into a single entry", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await givenAsset(repositories);
       const resource = await givenResource(repositories);
 
@@ -784,7 +784,7 @@ describe("ResourceService", () => {
     });
 
     it("rejects a request over the configured limit", async () => {
-      const { service, repositories } = givenService(definition, { limit: 2 });
+      const { service, repositories } = await givenService(definition, { limit: 2 });
       await givenAsset(repositories);
       const first = await givenResource(repositories);
       const second = await givenResource(repositories);
@@ -802,7 +802,7 @@ describe("ResourceService", () => {
     });
 
     it("falls back to the default limit when the context supplies none", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const requestedIds = Array.from({ length: ResourceService.DEFAULT_RESOLVE_LIMIT + 1 }, () =>
         crypto.randomUUID(),
       );
@@ -816,7 +816,7 @@ describe("ResourceService", () => {
     });
 
     it("signs each link with the expiration the context supplies", async () => {
-      const { service, repositories } = givenService(definition, { expirationInSeconds: 60 });
+      const { service, repositories } = await givenService(definition, { expirationInSeconds: 60 });
       await givenAsset(repositories);
       const resource = await givenResource(repositories);
       const signLink = vi.spyOn(bucketConfigs[ASSET_BUCKET].storage, "createDownloadUrl");
@@ -829,7 +829,7 @@ describe("ResourceService", () => {
     });
 
     it("reports a link that cannot be signed instead of failing the call", async () => {
-      const { service, repositories } = givenService(definitionWithoutAssetBucket);
+      const { service, repositories } = await givenService(definitionWithoutAssetBucket);
       await givenAsset(repositories);
       const resource = await givenResource(repositories);
 
@@ -841,7 +841,7 @@ describe("ResourceService", () => {
     });
 
     it("keeps the links that do sign when a sibling cannot", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       await givenAsset(repositories);
       const brokenAsset = await givenAsset(repositories, {
         id: crypto.randomUUID(),
@@ -863,7 +863,7 @@ describe("ResourceService", () => {
 
   describe("filterReadable", () => {
     it("allows every requested resource when the kind exposes everything", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const requested = [withAsset(resourceRow()), withAsset(resourceRow())];
 
       await expect(
@@ -872,7 +872,7 @@ describe("ResourceService", () => {
     });
 
     it("batches by kind and verifies each kind's claim once", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const avatars = [withAsset(resourceRow()), withAsset(resourceRow())];
       const documents = [withAsset(resourceRow({ kind: "companyDocument" }))];
 
@@ -900,7 +900,7 @@ describe("ResourceService", () => {
     });
 
     it("hands expose the verified scope, not the claim", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const document = withAsset(resourceRow({ kind: "companyDocument" }));
       onDocumentVerify.mockReturnValue({ companyId: "verified" });
 
@@ -920,7 +920,7 @@ describe("ResourceService", () => {
     });
 
     it("exposes nothing when the claim cannot be verified", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const document = withAsset(resourceRow({ kind: "companyDocument" }));
       onDocumentVerify.mockImplementation(() => {
         throw new ServiceError(ServiceErrorCode.FORBIDDEN, "Not a member of that company");
@@ -942,7 +942,7 @@ describe("ResourceService", () => {
     });
 
     it("keeps only the resources explicitly allowed by id", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const first = withAsset(resourceRow());
       const second = withAsset(resourceRow());
       onAvatarRead.mockReturnValue([first.id]);
@@ -953,7 +953,7 @@ describe("ResourceService", () => {
     });
 
     it("keeps resources an authorizer allows by id object", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const first = withAsset(resourceRow());
       const second = withAsset(resourceRow());
       onAvatarRead.mockReturnValue([{ id: first.id }]);
@@ -964,7 +964,7 @@ describe("ResourceService", () => {
     });
 
     it("preserves the caller's order across kinds", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const avatar = withAsset(resourceRow());
       const document = withAsset(resourceRow({ kind: "companyDocument" }));
       const otherAvatar = withAsset(resourceRow());
@@ -981,7 +981,7 @@ describe("ResourceService", () => {
     });
 
     it("keeps only the resources explicitly allowed by reference", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const first = withAsset(resourceRow());
       const second = withAsset(resourceRow());
       onAvatarRead.mockReturnValue([second]);
@@ -994,7 +994,7 @@ describe("ResourceService", () => {
     test.for([false, undefined])(
       "returns nothing when a kind exposes nothing (%s)",
       async (denial) => {
-        const { service } = givenService();
+        const { service } = await givenService();
         onAvatarRead.mockReturnValue(denial);
 
         await expect(
@@ -1006,7 +1006,7 @@ describe("ResourceService", () => {
     );
 
     it("rejects an undefined kind", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
 
       await expect(
         service
@@ -1024,7 +1024,7 @@ describe("ResourceService", () => {
     });
 
     it("requires the claim the kind declares", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
 
       await expect(
         service
@@ -1044,7 +1044,7 @@ describe("ResourceService", () => {
     });
 
     it("rejects a claim that does not match the kind's schema", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
 
       await expect(
         service
@@ -1064,7 +1064,7 @@ describe("ResourceService", () => {
     });
 
     it("does not let one kind's expose vouch for another kind's resource", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
       const avatar = withAsset(resourceRow());
       const document = withAsset(resourceRow({ kind: "companyDocument" }));
       onAvatarRead.mockReturnValue([avatar.id, document.id]);

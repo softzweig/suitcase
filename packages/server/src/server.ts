@@ -1,3 +1,4 @@
+import { ServiceError } from "@softzweig/spindle-core/service";
 import type { TransactionalContext } from "@softzweig/spindle-core/transactional";
 import type { JobHandlers, JobQueue } from "@softzweig/suitcase-job-queue";
 import { createNoopJobQueue } from "@softzweig/suitcase-job-queue";
@@ -9,6 +10,7 @@ import { ResourceService, type ResourceServiceContext } from "./services/resourc
 import { toServiceFailure } from "./services/service.result.js";
 import { UploadService, type UploadServiceContext } from "./services/upload.service.js";
 import { UsageService } from "./services/usage.service.js";
+import { UPLOAD_BUCKET_KEY } from "./storage/storage.buckets.js";
 import type { AnyDefinition, InferDefinitionSuppliedContext } from "./suitcase.js";
 
 /**
@@ -57,25 +59,42 @@ export interface SuitcaseServer<TDefinition extends AnyDefinition> {
 /**
  * Wires a definition's services into one cohesive server API.
  *
- * The services are typed off the definition, so `kind`, owner payloads, intents and read claims
- * stay inferred for whoever calls them; the adapters are consumed here and never leak out.
+ * The factory awaits every bucket config before the services exist, so a config that cannot be
+ * awaited rejects the returned promise instead of failing later. The services are typed off the
+ * definition, so `kind`, owner payloads, intents and read claims stay inferred for whoever calls
+ * them; the adapters are consumed here and never leak out.
+ *
+ * @note
+ * Migration note: before 2.x the factory was synchronous. From 2.x it is async because bucket
+ * configs may be promises. (https://github.com/softzweig/suitcase/issues/80)
  *
  * @example
  * ```ts
- * const server = createSuitcaseServer(definition, { repositories, transaction });
+ * const server = await createSuitcaseServer(definition, { repositories, transaction });
  * await server.uploads.initialize({ execution, kind: "userAvatar", claims });
  * ```
+ *
+ * @human
  */
-export function createSuitcaseServer<TDefinition extends AnyDefinition>(
+export async function createSuitcaseServer<TDefinition extends AnyDefinition>(
   definition: TDefinition,
   adapters: ServerAdapters,
-): SuitcaseServer<TDefinition> {
+): Promise<SuitcaseServer<TDefinition>> {
   const {
     repositories,
     transaction,
     createUploadKey = defaultUploadKey,
     createJobQueue = () => createNoopJobQueue<SuitcaseJobs>(),
   } = adapters;
+
+  // Awaited once here so a config that cannot be awaited rejects the factory promise; the
+  // services read the definition's own keyed map and never build a second one.
+  await Promise.all(Object.values(definition.buckets));
+
+  // The upload bucket is required by every flow, so refuse a definition without it at runtime
+  // instead of failing on the first upload.
+  const uploadBucket = await definition.buckets[UPLOAD_BUCKET_KEY];
+  ServiceError.assert(uploadBucket, "Bucket not found", { key: UPLOAD_BUCKET_KEY });
 
   const context = Object.freeze({
     definition,

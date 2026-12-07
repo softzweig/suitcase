@@ -562,11 +562,11 @@ export class UploadService<
     return this.prepare(async function (ctx) {
       this.assertTransaction();
 
-      const bucketName = findDefinitionResource(ctx.definition.resources, upload.kind)?.bucket;
-      ServiceError.assertFound(bucketName, "Bucket not found for kind", { kind: upload.kind });
+      const bucketKey = findDefinitionResource(ctx.definition.resources, upload.kind)?.bucket;
+      ServiceError.assertFound(bucketKey, "Bucket not found for kind", { kind: upload.kind });
 
       const asset = await this.findReusableAsset({
-        bucket: bucketName,
+        bucketKey,
         hashAlgorithm: upload.hashAlgorithm,
         hashHex: upload.hashHex,
         policy: reusePolicy,
@@ -582,12 +582,12 @@ export class UploadService<
   }
 
   private findReusableAsset({
-    bucket,
+    bucketKey,
     hashAlgorithm,
     hashHex,
     policy,
   }: AssetHash & {
-    bucket: string;
+    bucketKey: string;
     policy: UploadReusePolicy;
   }) {
     return this.prepare(async () => {
@@ -597,7 +597,7 @@ export class UploadService<
         case "auto":
           return await this.context.assetService
             .findReusableDuplicate({
-              bucket,
+              bucketKey,
               hashAlgorithm,
               hashHex,
             })

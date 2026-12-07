@@ -34,7 +34,7 @@ import { drizzle } from "drizzle-orm/libsql";
 
 const db = drizzle(createClient({ url: "file:./suitcase.db" }));
 
-const server = createSuitcaseServer(definition, createSqliteServerAdapters(db));
+const server = await createSuitcaseServer(definition, createSqliteServerAdapters(db));
 ```
 
 For Postgres, use `createPostgresServerAdapters` from `@softzweig/suitcase-drizzle/pg-core`. Both

@@ -26,7 +26,7 @@ export interface MemoryRepositoryOptions {
  * @example
  * ```ts
  * const memory = createMemoryRepositories();
- * const server = createSuitcaseServer(definition, {
+ * const server = await createSuitcaseServer(definition, {
  *   repositories: memory,
  *   transaction: memory.transaction,
  * });

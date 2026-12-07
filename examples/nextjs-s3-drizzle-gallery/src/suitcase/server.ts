@@ -6,7 +6,7 @@ import { definition } from "./definition";
 /** Stands in for a session: a real app reads the user from the request it was given. */
 export const DEMO_USER_ID = "demo-user";
 
-export const server = createSuitcaseServer(definition, adapters);
+export const server = await createSuitcaseServer(definition, adapters);
 
 /** Stands in for a verified session: a real app validates a token here, not a header. */
 const userFrom = (request: Request) => request.headers.get("x-user")?.trim() || DEMO_USER_ID;

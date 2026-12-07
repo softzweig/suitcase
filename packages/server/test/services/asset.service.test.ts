@@ -57,7 +57,7 @@ const recordingJobs = () => {
 };
 
 /** A service on a fresh in-memory backend, plus the buckets and rows it acts on. */
-const givenService = (buckets = createBuckets()) => {
+const givenService = async (buckets = createBuckets()) => {
   const { assets, resources, uploadSessions, transaction } = createMemoryRepositories();
   const repositories = {
     assetRepo: assets,
@@ -68,7 +68,13 @@ const givenService = (buckets = createBuckets()) => {
   const definition: Definition = { buckets, resources: {} };
   const jobs = recordingJobs();
   const service = new AssetService<AssetServiceContext>(
-    { ...repositories, definition, jobs: jobs.queue, isInTransaction: false, toServiceFailure },
+    {
+      ...repositories,
+      definition,
+      jobs: jobs.queue,
+      isInTransaction: false,
+      toServiceFailure,
+    },
     transaction,
   );
 
@@ -90,14 +96,14 @@ const givenUploadedObject = (
 
 /** An asset row plus the object it points at, so it can be deduplicated against. */
 const givenAsset = async (
-  repositories: ReturnType<typeof givenService>["repositories"],
+  repositories: Awaited<ReturnType<typeof givenService>>["repositories"],
   buckets: ReturnType<typeof createBuckets>,
   overrides: Partial<Asset> = {},
 ) => {
   const asset = await repositories.assetRepo.insert({
     status: AssetStatus.ACTIVE,
     deletedAt: null,
-    bucket: ASSET_STORAGE,
+    bucket: ASSET_BUCKET,
     key: `assets/${crypto.randomUUID()}`,
     createdAt: new Date().toISOString(),
     updatedAt: null,
@@ -116,7 +122,7 @@ const givenAsset = async (
 };
 
 const givenResource = (
-  repositories: ReturnType<typeof givenService>["repositories"],
+  repositories: Awaited<ReturnType<typeof givenService>>["repositories"],
   assetId: string,
 ) =>
   repositories.resourceRepo.insert({
@@ -133,7 +139,7 @@ const givenResource = (
 describe("AssetService", () => {
   describe("verifyUploadClaims", () => {
     it("returns the stored object when every claim matches", async () => {
-      const { service, buckets } = givenService();
+      const { service, buckets } = await givenService();
       await givenUploadedObject(buckets);
 
       await expect(
@@ -146,7 +152,7 @@ describe("AssetService", () => {
     });
 
     it("reports a missing object as not found", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
 
       await expect(
         service.verifyUploadClaims({ uploadKey: UPLOAD_KEY, ...claims }).unwrap(),
@@ -157,7 +163,7 @@ describe("AssetService", () => {
     });
 
     it("accepts storage that reports no checksum", async () => {
-      const { service, buckets } = givenService();
+      const { service, buckets } = await givenService();
       await givenUploadedObject(buckets, { checksum: undefined });
 
       await expect(
@@ -193,7 +199,7 @@ describe("AssetService", () => {
     ];
 
     it.for(mismatches)("rejects a mismatched $claim", async ({ stored, message }) => {
-      const { service, buckets } = givenService();
+      const { service, buckets } = await givenService();
       await givenUploadedObject(buckets, stored);
 
       await expect(
@@ -204,7 +210,7 @@ describe("AssetService", () => {
 
   describe("markDeleted", () => {
     it("marks an active asset and keeps the first timestamp on a repeat", async () => {
-      const { service, buckets, repositories, jobs } = givenService();
+      const { service, buckets, repositories, jobs } = await givenService();
       const asset = await givenAsset(repositories, buckets);
 
       const result = await service.markDeleted({ assetId: asset.id }).unwrap();
@@ -226,7 +232,7 @@ describe("AssetService", () => {
     });
 
     it("reports the resources still pointing at it", async () => {
-      const { service, buckets, repositories, jobs } = givenService();
+      const { service, buckets, repositories, jobs } = await givenService();
       const asset = await givenAsset(repositories, buckets);
       await givenResource(repositories, asset.id);
 
@@ -239,7 +245,7 @@ describe("AssetService", () => {
     });
 
     it("refuses to mark inside someone else's transaction", async () => {
-      const { service, jobs } = givenService();
+      const { service, jobs } = await givenService();
 
       // Its own transaction is what keeps the purge from running against an uncommitted mark.
       await expect(
@@ -252,7 +258,7 @@ describe("AssetService", () => {
     });
 
     it("leaves an unknown asset alone", async () => {
-      const { service, repositories, jobs } = givenService();
+      const { service, repositories, jobs } = await givenService();
 
       await expect(service.markDeleted({ assetId: crypto.randomUUID() }).unwrap()).resolves.toEqual(
         { marked: false, reason: "inactive" },
@@ -265,7 +271,7 @@ describe("AssetService", () => {
   describe("purge", () => {
     /** An asset row that has already been marked, with its object still stored. */
     const givenMarkedAsset = (
-      repositories: ReturnType<typeof givenService>["repositories"],
+      repositories: Awaited<ReturnType<typeof givenService>>["repositories"],
       buckets: ReturnType<typeof createBuckets>,
     ) =>
       givenAsset(repositories, buckets, {
@@ -274,7 +280,7 @@ describe("AssetService", () => {
       });
 
     it("removes the bytes and the row of a marked asset", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const asset = await givenMarkedAsset(repositories, buckets);
 
       await expect(service.purge({ assetId: asset.id }).unwrap()).resolves.toMatchObject({
@@ -286,7 +292,7 @@ describe("AssetService", () => {
     });
 
     it("keeps the bytes while a resource still points at the asset", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const asset = await givenMarkedAsset(repositories, buckets);
       await givenResource(repositories, asset.id);
 
@@ -304,7 +310,7 @@ describe("AssetService", () => {
     });
 
     it("finishes a purge a crashed run left claimed", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const claimed = await givenAsset(repositories, buckets, {
         status: AssetStatus.PURGING,
         deletedAt: new Date().toISOString(),
@@ -320,11 +326,11 @@ describe("AssetService", () => {
     });
 
     it("removes what is left when a claimed asset has already lost its bytes", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const claimed = await repositories.assetRepo.insert({
         status: AssetStatus.PURGING,
         deletedAt: new Date().toISOString(),
-        bucket: ASSET_STORAGE,
+        bucket: ASSET_BUCKET,
         key: "assets/gone.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -344,7 +350,7 @@ describe("AssetService", () => {
         storage: new UnavailableBucket(ASSET_STORAGE),
       };
 
-      const { service, repositories } = givenService(buckets);
+      const { service, repositories } = await givenService(buckets);
       const asset = await givenMarkedAsset(repositories, buckets);
 
       await expect(service.purge({ assetId: asset.id }).unwrap()).rejects.toMatchObject({
@@ -361,7 +367,7 @@ describe("AssetService", () => {
     });
 
     it("leaves an asset that was revived alone", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const asset = await givenAsset(repositories, buckets);
 
       await expect(service.purge({ assetId: asset.id }).unwrap()).resolves.toEqual({
@@ -375,14 +381,14 @@ describe("AssetService", () => {
 
     it("has nothing to do for an unknown asset", async () => {
       await expect(
-        givenService().service.purge({ assetId: crypto.randomUUID() }).unwrap(),
+        (await givenService()).service.purge({ assetId: crypto.randomUUID() }).unwrap(),
       ).resolves.toEqual({ purged: false, reason: "missing" });
     });
   });
 
   describe("forceDelete", () => {
     it("removes the object, the resources and the asset", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const asset = await givenAsset(repositories, buckets);
       await givenResource(repositories, asset.id);
 
@@ -396,7 +402,9 @@ describe("AssetService", () => {
     it("reports an unknown asset as not found", async () => {
       const assetId = crypto.randomUUID();
 
-      await expect(givenService().service.forceDelete({ assetId }).unwrap()).rejects.toMatchObject({
+      await expect(
+        (await givenService()).service.forceDelete({ assetId }).unwrap(),
+      ).rejects.toMatchObject({
         code: ServiceErrorCode.NOT_FOUND,
         details: { assetId },
       });
@@ -409,7 +417,7 @@ describe("AssetService", () => {
         storage: new UnavailableBucket(ASSET_STORAGE),
       };
 
-      const { service, repositories } = givenService(buckets);
+      const { service, repositories } = await givenService(buckets);
 
       const asset = await givenAsset(repositories, buckets);
       const resource = await givenResource(repositories, asset.id);
@@ -443,30 +451,30 @@ describe("AssetService", () => {
       });
 
     it("copies the upload into the destination bucket and records the asset", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets);
 
       const asset = await givenPromotion(service).unwrap();
 
-      expect(asset).toMatchObject({ bucket: ASSET_STORAGE, key: DESTINATION_KEY, ...claims });
+      expect(asset).toMatchObject({ bucket: ASSET_BUCKET, key: DESTINATION_KEY, ...claims });
       await expect(buckets[ASSET_BUCKET].storage.head(DESTINATION_KEY)).resolves.not.toBeNull();
       await expect(repositories.assetRepo.findById(asset.id)).resolves.toEqual(asset);
     });
 
     it("resolves a destination key factory only when it copies a new asset", async () => {
-      const { service, buckets } = givenService();
+      const { service, buckets } = await givenService();
       await givenUploadedObject(buckets);
       const createKey = vi.fn(() => DESTINATION_KEY);
 
       const asset = await givenPromotion(service, { destinationKey: createKey }).unwrap();
 
       expect(createKey).toHaveBeenCalledTimes(1);
-      expect(asset).toMatchObject({ bucket: ASSET_STORAGE, key: DESTINATION_KEY });
+      expect(asset).toMatchObject({ bucket: ASSET_BUCKET, key: DESTINATION_KEY });
       await expect(buckets[ASSET_BUCKET].storage.head(DESTINATION_KEY)).resolves.not.toBeNull();
     });
 
     it("does not call a destination key factory for an asset it already stores", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets);
       const existing = await givenAsset(repositories, buckets);
       const createKey = vi.fn(() => DESTINATION_KEY);
@@ -479,7 +487,7 @@ describe("AssetService", () => {
     });
 
     it("returns the existing asset instead of copying a duplicate", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets);
       const existing = await givenAsset(repositories, buckets);
 
@@ -493,7 +501,7 @@ describe("AssetService", () => {
     });
 
     it("revives a marked asset instead of recording a second row", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets);
       const marked = await givenAsset(repositories, buckets, {
         status: AssetStatus.DELETED,
@@ -514,12 +522,12 @@ describe("AssetService", () => {
     });
 
     it("keeps it marked when the bytes are already gone", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const deletedAt = new Date().toISOString();
       const marked = await repositories.assetRepo.insert({
         status: AssetStatus.DELETED,
         deletedAt,
-        bucket: ASSET_STORAGE,
+        bucket: ASSET_BUCKET,
         key: "assets/gone.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -536,11 +544,11 @@ describe("AssetService", () => {
     });
 
     it("refuses to revive an asset a purge claimed", async () => {
-      const { service, repositories } = givenService();
+      const { service, repositories } = await givenService();
       const claimed = await repositories.assetRepo.insert({
         status: AssetStatus.PURGING,
         deletedAt: new Date().toISOString(),
-        bucket: ASSET_STORAGE,
+        bucket: ASSET_BUCKET,
         key: "assets/claimed.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -555,7 +563,7 @@ describe("AssetService", () => {
     });
 
     it("revives a deleted asset when the same bytes are uploaded again", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets);
       const promoted = await givenPromotion(service).unwrap();
       await service.markDeleted({ assetId: promoted.id }).unwrap();
@@ -574,7 +582,7 @@ describe("AssetService", () => {
     });
 
     it("refuses a duplicate a purge already claimed", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets);
       await givenAsset(repositories, buckets, {
         status: AssetStatus.PURGING,
@@ -590,14 +598,14 @@ describe("AssetService", () => {
     });
 
     it("restores the object when a duplicate row has lost it", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets);
 
       // A row whose object is gone, keeping its own content type on the record.
       const stale = await repositories.assetRepo.insert({
         status: AssetStatus.ACTIVE,
         deletedAt: null,
-        bucket: ASSET_STORAGE,
+        bucket: ASSET_BUCKET,
         key: "assets/gone.png",
         createdAt: new Date().toISOString(),
         updatedAt: null,
@@ -619,7 +627,7 @@ describe("AssetService", () => {
     });
 
     it("refuses an upload whose claims do not match", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       await givenUploadedObject(buckets, { body: new Uint8Array(claims.size + 1) });
 
       await expect(givenPromotion(service).unwrap()).rejects.toMatchObject({
@@ -634,7 +642,7 @@ describe("AssetService", () => {
     });
 
     it("refuses an unknown destination bucket", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
 
       await expect(
         givenPromotion(service, { destinationBucket: "nowhere" }).unwrap(),
@@ -648,7 +656,7 @@ describe("AssetService", () => {
 
   describe("createUploadUrl", () => {
     it("issues the url from the upload bucket, pinned to the claims", async () => {
-      const { service } = givenService();
+      const { service } = await givenService();
 
       const request = await service
         .createUploadUrl({ uploadKey: UPLOAD_KEY, expiresInSeconds: 60, ...claims })
@@ -663,7 +671,7 @@ describe("AssetService", () => {
     });
 
     it("issues a url the client can redeem into the upload bucket", async () => {
-      const { service, buckets } = givenService();
+      const { service, buckets } = await givenService();
 
       const request = await service
         .createUploadUrl({ uploadKey: UPLOAD_KEY, expiresInSeconds: 60, ...claims })
@@ -704,7 +712,7 @@ describe("AssetService", () => {
     };
 
     it("signs a download for an asset promoted into a private bucket", async () => {
-      const { service, buckets } = givenService();
+      const { service, buckets } = await givenService();
       const asset = await givenPromotedAsset(service, buckets);
 
       const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
@@ -717,7 +725,7 @@ describe("AssetService", () => {
     });
 
     it("hands out a public url for an asset promoted into a public bucket", async () => {
-      const { service, buckets } = givenService(createPublicBuckets());
+      const { service, buckets } = await givenService(createPublicBuckets());
       const asset = await givenPromotedAsset(service, buckets);
 
       const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
@@ -729,7 +737,7 @@ describe("AssetService", () => {
     });
 
     it("signs a url for a private bucket", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const asset = await givenAsset(repositories, buckets);
 
       const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
@@ -743,7 +751,7 @@ describe("AssetService", () => {
     });
 
     it("hands out the public url of a public bucket", async () => {
-      const { service, buckets, repositories } = givenService(createPublicBuckets());
+      const { service, buckets, repositories } = await givenService(createPublicBuckets());
       const asset = await givenAsset(repositories, buckets);
 
       const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
@@ -754,24 +762,54 @@ describe("AssetService", () => {
       });
     });
 
-    it("resolves the definition key mapped to the storage name an asset records", async () => {
-      // A real deployment maps `assets` to `cargohelm-public`. The extra key equals that storage
-      // name, so a lookup by definition key would hand out the wrong bucket.
+    it("resolves the asset's key to its storage, not a key named after that storage", async () => {
+      // `assets` maps to `acme-public`; the extra key named `acme-public` maps elsewhere, so a
+      // storage-name lookup would hand out the wrong bucket.
       const buckets = {
-        [UPLOAD_BUCKET]: createMemoryBucketConfig("cargohelm-uploads"),
-        [ASSET_BUCKET]: createMemoryBucketConfig("cargohelm-public", {
+        [UPLOAD_BUCKET]: createMemoryBucketConfig("acme-uploads"),
+        [ASSET_BUCKET]: createMemoryBucketConfig("acme-public", {
           access: BucketAccessPolicy.PUBLIC,
         }),
-        "cargohelm-public": createMemoryBucketConfig("cargohelm-shadow"),
+        "acme-public": createMemoryBucketConfig("acme-shadow"),
       };
-      const { service, repositories } = givenService(buckets);
-      const asset = await givenAsset(repositories, buckets, { bucket: "cargohelm-public" });
+      const { service, repositories } = await givenService(buckets);
+      const asset = await givenAsset(repositories, buckets);
 
       const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
 
       expect(download).toEqual({
         type: "public",
-        url: `memory://cargohelm-public/${asset.key}`,
+        url: `memory://acme-public/${asset.key}`,
+      });
+    });
+
+    it("keeps each key's access policy when keys share one storage", async () => {
+      const buckets = {
+        [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
+        [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
+        "public-assets": createMemoryBucketConfig(ASSET_STORAGE, {
+          access: BucketAccessPolicy.PUBLIC,
+        }),
+      };
+      const { service, repositories } = await givenService(buckets);
+      const privateAsset = await givenAsset(repositories, buckets);
+      const publicAsset = await givenAsset(repositories, buckets, {
+        id: crypto.randomUUID(),
+        bucket: "public-assets",
+      });
+
+      await expect(
+        service.createDownloadUrl({ asset: privateAsset, expiresInSeconds: 60 }).unwrap(),
+      ).resolves.toMatchObject({
+        type: "signed",
+        url: `memory://${ASSET_STORAGE}/${privateAsset.key}`,
+      });
+
+      await expect(
+        service.createDownloadUrl({ asset: publicAsset, expiresInSeconds: 60 }).unwrap(),
+      ).resolves.toEqual({
+        type: "public",
+        url: `memory://${ASSET_STORAGE}/${publicAsset.key}`,
       });
     });
 
@@ -782,7 +820,7 @@ describe("AssetService", () => {
         }
       }
 
-      const { service, buckets, repositories } = givenService({
+      const { service, buckets, repositories } = await givenService({
         [UPLOAD_BUCKET]: createMemoryBucketConfig(UPLOAD_STORAGE),
         [ASSET_BUCKET]: {
           access: BucketAccessPolicy.PUBLIC,
@@ -797,7 +835,7 @@ describe("AssetService", () => {
     });
 
     it("issues a signed url the bucket can serve", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const asset = await givenAsset(repositories, buckets);
 
       const download = await service.createDownloadUrl({ asset, expiresInSeconds: 60 }).unwrap();
@@ -813,7 +851,7 @@ describe("AssetService", () => {
     });
 
     it("refuses a bucket it does not know", async () => {
-      const { service, buckets, repositories } = givenService();
+      const { service, buckets, repositories } = await givenService();
       const asset = await givenAsset(repositories, buckets);
 
       await expect(
@@ -823,7 +861,22 @@ describe("AssetService", () => {
       ).rejects.toMatchObject({
         code: ServiceErrorCode.PRECONDITION_FAILED,
         message: "Bucket not found",
-        details: { storageName: "nowhere", knownBuckets: [UPLOAD_STORAGE, ASSET_STORAGE] },
+        details: { key: "nowhere", knownBuckets: [UPLOAD_BUCKET, ASSET_BUCKET] },
+      });
+    });
+
+    it("refuses an inherited object key instead of reading through the prototype", async () => {
+      const { service, buckets, repositories } = await givenService();
+      const asset = await givenAsset(repositories, buckets);
+
+      await expect(
+        service
+          .createDownloadUrl({ asset: { ...asset, bucket: "toString" }, expiresInSeconds: 60 })
+          .unwrap(),
+      ).rejects.toMatchObject({
+        code: ServiceErrorCode.PRECONDITION_FAILED,
+        message: "Bucket not found",
+        details: { key: "toString" },
       });
     });
   });
