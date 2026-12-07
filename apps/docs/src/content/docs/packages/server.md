@@ -49,6 +49,9 @@ The returned API has:
 | `usage`      | `total`                                 |
 | `assets`     | Asset-level operations                  |
 
+`usage.total` aggregates stored resources and in-flight uploads for the named owner. See
+[Usage and quotas](/suitcase/guides/usage-and-quotas/).
+
 ## Definitions
 
 `Suitcase` is the builder. See [Defining resources](/suitcase/guides/definitions/).

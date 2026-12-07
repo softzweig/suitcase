@@ -46,6 +46,7 @@ export default defineConfig({
           items: [
             { label: "Defining resources", slug: "guides/definitions" },
             { label: "The upload flow", slug: "guides/uploads" },
+            { label: "Usage and quotas", slug: "guides/usage-and-quotas" },
             { label: "Resolving resources", slug: "guides/resolving" },
             { label: "React hooks", slug: "guides/react" },
             { label: "Storage adapters", slug: "guides/storage" },

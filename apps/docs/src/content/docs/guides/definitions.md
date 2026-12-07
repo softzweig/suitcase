@@ -64,8 +64,9 @@ the execution context, the resolved owner, and a transactional copy of the servi
 - `update` and `delete`: mutating a row;
 - `usage`: asking how much the owner holds.
 
-`usage: true` opts the kind into usage reporting. Without it, a usage query naming that kind
-answers `NOT_FOUND`.
+`usage: true` opts the kind into usage reporting: queries aggregate the owner's stored resources
+and in-flight uploads. Without it, a usage query naming that kind answers `NOT_FOUND`. See
+[Usage and quotas](/suitcase/guides/usage-and-quotas/).
 
 ## Kinds
 
@@ -189,8 +190,9 @@ resolves to `NOT_FOUND`.
 | `accept`    | Dynamic policy, such as a quota. Called at initialize and again at finalize.      |
 | `finalize`  | Side effects once the resource exists. Its return value is ignored.               |
 
-`ownedBy` is the only place the owner comes from. The client cannot name it, and the session
-records the result so finalize does not resolve it again.
+`accept` is where a quota policy belongs; [Usage and quotas](/suitcase/guides/usage-and-quotas/)
+shows an aggregate-based check. `ownedBy` is the only place the owner comes from. The client cannot
+name it, and the session records the result so finalize does not resolve it again.
 
 ### Intent versus metadata
 

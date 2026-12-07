@@ -74,5 +74,5 @@ Source: [github.com/softzweig/suitcase/tree/main/examples/nextjs-s3-drizzle-gall
 ## What the examples leave out
 
 Both apps use an `x-user` header as a stand-in for a session. A real app validates a token in
-`bind`. Neither example enforces quotas: usage is reported, and `upload.accept` is where a limit
-would live.
+`bind`. Neither example enforces quotas: usage is aggregated, and `upload.accept` is where a limit
+would live. See [Usage and quotas](/suitcase/guides/usage-and-quotas/).

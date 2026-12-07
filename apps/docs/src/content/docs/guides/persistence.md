@@ -106,7 +106,9 @@ of `findMany`, `insert`, `patchWhere`, and `deleteWhere`. The column map for fil
 the table, so it needs no separate declaration.
 
 If you do not use Drizzle, implement the same repository methods directly. Keep the identity rules:
-ids are generated once, updates replace whole fields, and filters match stored values.
+ids are generated once, updates replace whole fields, and filters match stored values. The resource
+and upload-session repositories also need `aggregateUsage`, which answers usage and quota queries;
+see [Usage and quotas](/suitcase/guides/usage-and-quotas/).
 
 ## Filters
 

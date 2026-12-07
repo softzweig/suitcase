@@ -30,6 +30,10 @@ the backend reuse content it already stores.
   to the presigned target.
 </Aside>
 
+An upload session reserves its claimed bytes while it is in flight. Usage queries count those
+bytes until finalize turns them into a resource, which is what lets a quota see concurrent
+uploads. See [Usage and quotas](/suitcase/guides/usage-and-quotas/).
+
 `client.upload.start` runs all five. Reach for `client.operations.uploads` only when you need to
 control the steps yourself, and remember that an unfinished session is expired by the backend.
 
