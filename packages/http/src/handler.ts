@@ -6,6 +6,9 @@ import {
   type ServiceOperations,
 } from "@softzweig/suitcase-core/contracts";
 
+/** What answers a request with the services its operations run against. Runs once per request. */
+export type HttpBind = (request: Request) => ServiceOperations | PromiseLike<ServiceOperations>;
+
 /**
  * Serves the operations over HTTP: `POST {mount}/{operation}` with the operation's input as the
  * body, answered with a `SpindleResult` whose code becomes the status.
@@ -18,7 +21,7 @@ import {
  * ```
  */
 export const createHttpHandler =
-  (bind: (request: Request) => ServiceOperations | PromiseLike<ServiceOperations>) =>
+  (bind: HttpBind) =>
   async (request: Request): Promise<Response> => {
     if (request.method !== "POST") {
       return respond(405, failure(SpindleErrorCode.INVALID_INPUT, "The endpoints take POST."));
