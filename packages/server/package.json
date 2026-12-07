@@ -1,6 +1,6 @@
 {
   "name": "@softzweig/suitcase-server",
-  "version": "1.4.2",
+  "version": "2.0.0",
   "description": "The server package containing business logic and server-side definitions.",
   "license": "MIT",
   "repository": {
