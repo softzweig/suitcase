@@ -1,5 +1,11 @@
 # @softzweig/suitcase-server
 
+## 1.4.2
+
+### Patch Changes
+
+- [#78](https://github.com/softzweig/suitcase/pull/78) [`8ae7d43`](https://github.com/softzweig/suitcase/commit/8ae7d43c5f3768c7073c29cf3ffa57a4f2fa4b3c) Thanks [@vinznt](https://github.com/vinznt)! - Resolve an asset's bucket by the storage name stored on its row, so deployments whose definition keys differ from their storage names can read, revive, delete and purge assets again. ([#77](https://github.com/softzweig/suitcase/issues/77))
+
 ## 1.4.1
 
 ### Patch Changes
