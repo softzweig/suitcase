@@ -1,11 +1,12 @@
-import type { SuitcaseClient } from "@softzweig/suitcase-client";
-import type { ClientDefinition } from "@softzweig/suitcase-core/contracts";
+import type { SuitcaseClient, UploadStart } from "@softzweig/suitcase-client";
+import type { ClientDefinition, ClientResourceKind } from "@softzweig/suitcase-core/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUploadQueue } from "./suitcase-context.js";
 
-export type UploadInput<TDefinition extends ClientDefinition> = Parameters<
-  SuitcaseClient<TDefinition>["upload"]["start"]
->[0];
+/** One upload, with `kind` choosing which intent and metadata it asks for. */
+export type UploadInput<TDefinition extends ClientDefinition> = {
+  [TKind in ClientResourceKind<TDefinition>]: UploadStart<TDefinition, TKind>;
+}[ClientResourceKind<TDefinition>];
 
 export type UploadResult<TDefinition extends ClientDefinition> = Awaited<
   ReturnType<SuitcaseClient<TDefinition>["upload"]["start"]>

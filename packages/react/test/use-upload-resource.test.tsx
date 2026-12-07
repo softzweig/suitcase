@@ -1,9 +1,29 @@
+import type {
+  ClientDefinition,
+  ClientResourceDefinition,
+} from "@softzweig/suitcase-core/contracts";
 import { waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import type { UploadState } from "../src/index.js";
+import type { UploadInput, UploadState } from "../src/index.js";
 import { useUploadQueue, useUploadResource } from "../src/index.js";
 import { file, givenClient, reused, reusing, type TestDefinition } from "./support/client.js";
 import { renderWithClient } from "./support/render.js";
+
+/** A kind with an intent beside one without, so the input type has to keep them apart. */
+type MixedIntentDefinition = ClientDefinition<{
+  avatar: ClientResourceDefinition<{
+    owner: { userId: string };
+    read: { userId: string };
+    uploadIntent: { folderId: string };
+    uploadMetadata: never;
+  }>;
+  note: ClientResourceDefinition<{
+    owner: { userId: string };
+    read: { userId: string };
+    uploadIntent: never;
+    uploadMetadata: never;
+  }>;
+}>;
 
 const avatarUpload = { file, intent: { folderId: "f_1" }, kind: "avatar" } as const;
 
@@ -20,6 +40,17 @@ function failed(state: UploadState<TestDefinition>) {
 }
 
 describe("useUploadResource", () => {
+  test("asks for the intent only the kind declares", () => {
+    const check = (input: UploadInput<MixedIntentDefinition>) => input;
+
+    check({ file, intent: { folderId: "f_1" }, kind: "avatar" });
+    check({ file, kind: "note" });
+    // @ts-expect-error - `avatar` declares an intent, so silence is not accepted.
+    check({ file, kind: "avatar" });
+    // @ts-expect-error - `note` declares no intent, so there is nothing to state.
+    check({ file, intent: {}, kind: "note" });
+  });
+
   test("reports an upload from idle to uploaded", async () => {
     const { result } = renderWithClient(givenClient(reusing()), () =>
       useUploadResource<TestDefinition>(),
