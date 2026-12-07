@@ -1,0 +1,135 @@
+---
+title: Usage and quotas
+description: How Suitcase aggregates owner storage, and how to enforce a quota over it.
+---
+
+Suitcase aggregates owner storage into one total that a quota can be checked against, covering both
+stored resources and uploads that are still in flight. It does not pick the limit: a quota is
+application policy, and `upload.accept` is the hook where that policy runs. This guide covers how
+the aggregation works and how to enforce a quota over it.
+
+## What a query aggregates
+
+```ts
+const total = await client.usage.total({
+  kinds: ["userAvatar", "userDocument"],
+  owner: { userId: "u_1" },
+});
+
+// {
+//   scope: "total",
+//   resourceCount: 3,
+//   uploadCount: 1,
+//   size: 12_582_912,
+// }
+```
+
+`size` is bytes. It adds two scopes, counted per kind from the same filter:
+
+| Scope      | Shape                                         | Counts                                                            |
+| ---------- | --------------------------------------------- | ----------------------------------------------------------------- |
+| `resource` | `{ scope, resourceCount, size }`              | Stored resources, and the asset size of each row                  |
+| `upload`   | `{ scope, uploadCount, size }`                | Sessions in `pending` or `processing`, and the bytes they reserve |
+| `total`    | `{ scope, resourceCount, uploadCount, size }` | Both scopes added up; the shape every usage endpoint returns      |
+
+The result type is `SuitcaseTotalUsage` from `@softzweig/suitcase-core/contracts`.
+
+What goes into a `total`:
+
+- A resource counts once and contributes its asset's size. Content addressing may let several
+  resources share one asset; each resource still counts it, so the total is what the owner holds,
+  not the physical size of the bucket.
+- An upload session counts while it is `pending` or `processing`, with the bytes it reserves.
+  Completed sessions are omitted because their bytes are the resource's by then, so finalize does
+  not double count.
+- In-flight sessions are included so a quota sees bytes that are committed but not finalized yet.
+  That keeps a burst of concurrent uploads from being measured as if only stored resources
+  existed, and it lets `upload.accept` re-check a quota that filled up between initialize and
+  finalize.
+
+## Opting kinds in
+
+A kind reports usage only when its owner declares `usage: true`:
+
+```ts
+const userOwner = owner({
+  schema: z.object({ userId: z.string() }),
+  authorize: ({ execution, owner }) => execution.userId === owner.userId,
+  usage: true,
+});
+```
+
+The owner in a usage query is a request, not a permission. Each named kind validates it against
+its own owner schema and asks its owner's `authorize` for `action: "usage"`. One refusal refuses
+the whole query, and a kind whose owner does not opt in answers `not_found`.
+
+Kinds may have different owners, but one query carries one owner record, and every named kind
+validates that same record. A repeated kind is counted once.
+
+## Querying
+
+From the client:
+
+```ts
+const total = await client.usage.total({
+  kinds: ["userAvatar"],
+  owner: { userId: "u_1" },
+});
+```
+
+From the server:
+
+```ts
+const total = await server
+  .forExecution({ userId: "u_1" })
+  .usage.total({ kinds: ["userAvatar"], owner: { userId: "u_1" } })
+  .unwrap();
+```
+
+Both ends are typed by the definition: `kinds` only accepts kinds that report usage, and `owner`
+must satisfy those kinds' owner schemas. A query names at least one kind.
+
+The answer is a snapshot. Another upload can start while it travels, so treat it as a display for
+the UI and re-check it where the decision is made.
+
+## Enforcing a quota
+
+`upload.accept` runs at initialize and again at finalize. Aggregate the same scopes there and
+compare the result to your limit:
+
+```ts
+import { UploadStatus } from "@softzweig/suitcase-core";
+
+const QUOTA_BYTES = 1_073_741_824; // 1 GiB
+
+upload: userOwner.upload({
+  ownedBy: ({ execution }) => ({ userId: execution.userId }),
+  accept: async ({ owner, transaction }) => {
+    const [stored, inFlight] = await Promise.all([
+      transaction.resourceRepo.aggregateUsage({ kind: "userAvatar", owner }),
+      transaction.uploadSessionRepo.aggregateUsage({
+        kind: "userAvatar",
+        owner,
+        status: [UploadStatus.PENDING, UploadStatus.PROCESSING],
+      }),
+    ]);
+
+    return (stored.size + inFlight.size <= QUOTA_BYTES) || "Storage quota exceeded";
+  },
+});
+```
+
+Only `true` permits. Returning `false` or a string refuses the upload as `forbidden`; the string
+becomes the message. Throw `ServiceError.limited(...)` when the refusal should reach the caller as
+`limited` (HTTP 429) instead.
+
+The hook runs twice, so the check has to be idempotent:
+
+- At initialize there is no session yet, so the total does not include the upload being started;
+  this pass is an early guard.
+- At finalize the session is stored and counts as in flight, so the total includes the bytes that
+  are about to become a resource. That pass is the authoritative one.
+
+The same pattern applies to `resourceCount` or `uploadCount` when the quota is a number of files
+instead of bytes. A quota that spans kinds adds the same aggregates for every kind it covers,
+because `accept` belongs to one kind and does not see the usage endpoint.

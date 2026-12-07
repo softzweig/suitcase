@@ -104,6 +104,9 @@ action on the owner's resources:
 The client never sends the owner. For uploads, `ownedBy` derives it from the execution context and
 the client's intent. The session records the result, so `finalize` never has to resolve it again.
 
+`usage: true` opts every kind the owner covers into usage aggregation. See
+[Usage and quotas](/suitcase/guides/usage-and-quotas/).
+
 ## Claims and intent
 
 **Claims** are what the client states about the file: content hash, size, MIME type, file name,
@@ -166,5 +169,6 @@ Suitcase has no list operation. The host queries its own resource table, because
 how resources should be filtered, paginated, or searched. Suitcase then authorizes the ids that were
 found when they are resolved.
 
-It also does not authenticate, enforce quotas, retry uploads, or provide durable queues. Those are
-application decisions or adapter concerns.
+It also does not authenticate, pick quota limits, retry uploads, or provide durable queues. It
+aggregates usage so you can enforce a quota; the limit itself is application policy. See
+[Usage and quotas](/suitcase/guides/usage-and-quotas/). The rest are adapter concerns.

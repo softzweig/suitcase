@@ -63,6 +63,16 @@ claims it, reuses or transfers, and finalizes. It returns `{ resource, reused, u
 `metadata` argument is typed by the kind's metadata schema: required when the schema does not allow
 `undefined`, and refused when the kind declares none.
 
+## Usage
+
+`client.usage.total({ kinds, owner })` aggregates what one owner holds across the named kinds:
+stored resources and uploads still in flight, in bytes. The answer is consumption, not a verdict;
+whether it fits a quota is your policy. Only kinds whose owner opts in with `usage: true` can be
+named.
+
+See [Usage and quotas](/suitcase/guides/usage-and-quotas/) for the scopes and how to enforce a
+limit.
+
 ## Transfer
 
 The package does not assume `fetch` exists. You pass the function that moves bytes:

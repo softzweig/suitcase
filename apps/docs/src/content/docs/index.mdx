@@ -114,6 +114,8 @@ the upload session, and checks the same owner authorizer for uploads, updates, d
   provides hooks, not components.
 - It has no list operation. Query your own resource tables, then resolve the ids you found.
 - It does not authenticate users. `forExecution` receives the context your app already trusts.
-- It does not enforce quotas. Usage is reported, and `upload.accept` is where a policy belongs.
+- It does not pick or enforce quotas. It aggregates what an owner holds, in-flight uploads
+  included; comparing that total to a limit belongs in `upload.accept`. See
+  [Usage and quotas](/suitcase/guides/usage-and-quotas/).
 - It does not retry uploads or store jobs durably by default. The bundled queues are deliberately
   simple.
