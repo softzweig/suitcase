@@ -70,6 +70,9 @@ stored resources and uploads still in flight, in bytes. The answer is consumptio
 whether it fits a quota is your policy. Only kinds whose owner opts in with `usage: true` can be
 named.
 
+`size` is a raw byte count. `ByteSize.fromBytes(size).format()` from
+`@softzweig/suitcase-core/utils` turns it into a readable string such as `"12.58 MB"`.
+
 See [Usage and quotas](/suitcase/guides/usage-and-quotas/) for the scopes and how to enforce a
 limit.
 

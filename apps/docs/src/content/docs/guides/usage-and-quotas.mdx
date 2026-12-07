@@ -24,7 +24,7 @@ const total = await client.usage.total({
 // }
 ```
 
-`size` is bytes. It adds two scopes, counted per kind from the same filter:
+`size` is bytes, and it adds two scopes, counted per kind from the same filter:
 
 | Scope      | Shape                                         | Counts                                                            |
 | ---------- | --------------------------------------------- | ----------------------------------------------------------------- |
@@ -32,7 +32,16 @@ const total = await client.usage.total({
 | `upload`   | `{ scope, uploadCount, size }`                | Sessions in `pending` or `processing`, and the bytes they reserve |
 | `total`    | `{ scope, resourceCount, uploadCount, size }` | Both scopes added up; the shape every usage endpoint returns      |
 
-The result type is `SuitcaseTotalUsage` from `@softzweig/suitcase-core/contracts`.
+The result type is `SuitcaseTotalUsage` from `@softzweig/suitcase-core/contracts`. `size` stays a
+raw byte count, so format it for logs or UI with `ByteSize` from
+`@softzweig/suitcase-core/utils`:
+
+```ts
+import { ByteSize } from "@softzweig/suitcase-core/utils";
+
+ByteSize.fromBytes(total.size).format(); // "12.58 MB"
+ByteSize.parse("1 GiB").toBytes(); // 1_073_741_824
+```
 
 What goes into a `total`:
 
