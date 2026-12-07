@@ -2,6 +2,8 @@
 
 [👉 Introduction & Docs](https://softzweig.github.io/suitcase/)
 
+**Go from zero to secure, deduplicated, and end-to-end type-safe file uploads in under 10 minutes.**
+
 Suitcase is a standalone, database- and storage-agnostic solution to handle user-generated-content (UGC),
 providing a reusable architecture for uploads, storage, authorization, and validation.
 
@@ -12,6 +14,8 @@ thousands of users monthly.
 [![CI](https://github.com/softzweig/suitcase/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/softzweig/suitcase/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-0.2.0-blue?style=flat-square)](https://github.com/softzweig/suitcase/tags)
 [![Packages](https://img.shields.io/badge/packages-10-blue?style=flat-square)](https://github.com/orgs/softzweig/packages?repo_name=suitcase)
+
+**Suitcase handles the entire file lifecycle (from upload validation and authorization to storage, deduplication, and resource management) without locking you into a database, storage provider, or framework.**
 
 > Disclaimer: this library was mostly hand-crafted in architecture, and large portions have been hand-written or scaffolded with AI and then were hand-rewritten to accommodate the overall style of the library. This was designed and executed by Vinzent Zeband (~bonrow). Most AI-assisted code was thoroughly reviewed, and important modules were initially extracted from Stratforge (the SaaS that was the first real-production prototype).
 
