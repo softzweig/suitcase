@@ -1,5 +1,11 @@
 # @softzweig/suitcase-server
 
+## 2.0.0
+
+### Major Changes
+
+- [#78](https://github.com/softzweig/suitcase/pull/78) [`8ae7d43`](https://github.com/softzweig/suitcase/commit/8ae7d43c5f3768c7073c29cf3ffa57a4f2fa4b3c) Thanks [@vinznt](https://github.com/vinznt)! - Asset rows now store the definition key, which the active definition maps to the storage adapter. This reverses 1.x, where the row stored the physical storage name. Multiple keys may point at the same physical bucket with their own access policy. `createSuitcaseServer` is now async and awaits every bucket config before returning. Rows written by 1.x must be updated to their keys. ([#80](https://github.com/softzweig/suitcase/issues/80))
+
 ## 1.4.2
 
 ### Patch Changes
