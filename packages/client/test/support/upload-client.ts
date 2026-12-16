@@ -7,6 +7,7 @@ import type {
 import {
   createSuitcaseOperations,
   type OperationRequest,
+  type SuitcaseTransport,
 } from "@softzweig/suitcase-core/contracts";
 import { ByteSize, type ByteSizeOperand } from "@softzweig/suitcase-core/utils";
 import { createSuitcaseClient, type SuitcaseClient } from "../../src/client.js";
@@ -83,14 +84,29 @@ export const reusing = (overrides: Answers = {}): Answers => ({
 
 export const createClient = <TDefinition extends ClientDefinition = TestDefinition>(
   answers: Answers,
-  { processors, transfer }: { processors?: readonly ProcessorRule[]; transfer?: TransferFile } = {},
+  {
+    onInitialize,
+    processors,
+    transfer,
+  }: {
+    onInitialize?: () => void;
+    processors?: readonly ProcessorRule[];
+    transfer?: TransferFile;
+  } = {},
 ) => {
   const { calls, transport } = createRecordingTransport(answers);
+  const intercepted: SuitcaseTransport = {
+    call: (async (request: OperationRequest) => {
+      const answer = await transport.call(request);
+      if (request.operation === "uploads.initialize") onInitialize?.();
+      return answer;
+    }) as SuitcaseTransport["call"],
+  };
   const transferred: { bytes: ArrayBuffer; url: string }[] = [];
 
   const client = createSuitcaseClient<TDefinition>({
     digest: async () => hash,
-    operations: createSuitcaseOperations<TDefinition>({ transport }),
+    operations: createSuitcaseOperations<TDefinition>({ transport: intercepted }),
     processors,
     transfer:
       transfer ??

@@ -130,7 +130,6 @@ describe("createSuitcaseServer", () => {
     it("finalizes a reused upload and attaches the existing resource to its owner", async () => {
       const given = await givenServer();
       const { resource } = await givenResource(given);
-      given.finalized.length = 0;
 
       const started = await startUpload(given).unwrap();
       expect(started).toMatchObject({ reused: true, candidate: resource });
@@ -145,7 +144,11 @@ describe("createSuitcaseServer", () => {
         .unwrap();
 
       expect(finalizedResult.resource.id).toBe(resource.id);
-      expect(given.finalized).toEqual([{ owner: { userId: "u_1" }, resourceId: resource.id }]);
+      // The initial upload and the reused finalize both ran the kind finalizer for the owner.
+      expect(given.finalized).toEqual([
+        { owner: { userId: "u_1" }, resourceId: resource.id },
+        { owner: { userId: "u_1" }, resourceId: resource.id },
+      ]);
       await expect(
         given.repositories.resources.findMany({ kind: "userAvatar" }),
       ).resolves.toHaveLength(1);
