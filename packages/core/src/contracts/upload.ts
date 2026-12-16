@@ -81,9 +81,13 @@ export const UploadInitializeRequestSchema = <TIntent extends z.ZodType = z.ZodT
     claims: UploadClaimsSchema(intent),
   }) satisfies z.ZodType<UploadInitializeRequest<z.infer<TIntent>>>;
 
-/** Either an upload to perform, or the resource that already holds the bytes. */
+/**
+ * Either an upload to perform, or the resource candidate that already holds the bytes. A reused
+ * session still has to be finalized, which is what attaches the candidate and runs the kind's
+ * finalize hook; only the byte transfer is skipped.
+ */
 export const UploadInitializeResultSchema = z.discriminatedUnion("reused", [
-  z.object({ upload: UploadSessionSchema, reused: z.literal(true), resource: ResourceSchema }),
+  z.object({ upload: UploadSessionSchema, reused: z.literal(true), candidate: ResourceSchema }),
   z.object({ upload: UploadSessionSchema, reused: z.literal(false), target: UploadTargetSchema }),
 ]);
 

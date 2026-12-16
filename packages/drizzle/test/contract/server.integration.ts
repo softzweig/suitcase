@@ -4,6 +4,7 @@ import { createMemoryBucketConfig } from "@softzweig/suitcase-server/memory";
 import type { SuitcaseRepositories } from "@softzweig/suitcase-server/repository";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { newResource } from "../support/fixtures.js";
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
@@ -21,6 +22,9 @@ const claims = {
 
 /** Lets one test refuse the upload from the kind's owner authorizer. */
 let authorizeUpload = true;
+
+/** The resources whose kind finalizer ran. */
+let finalized: string[] = [];
 
 /**
  * A definition with a single uploadable kind. Storage is in memory on purpose: the database is
@@ -40,7 +44,13 @@ const definition = Suitcase.withBuckets({
       bucket: ASSET_BUCKET,
       owner: user,
       read: read({ expose: () => true }),
-      upload: user.upload({ mimeTypes: [claims.mimeType], ownedBy: () => ({ userId: "u_1" }) }),
+      upload: user.upload({
+        mimeTypes: [claims.mimeType],
+        ownedBy: () => ({ userId: "u_1" }),
+        finalize: ({ resource }) => {
+          finalized.push(resource.id);
+        },
+      }),
     }),
   };
 });
@@ -73,6 +83,7 @@ export const describeServer = (name: string, create: () => Promise<TestServer>) 
     beforeEach(async () => {
       await connection.reset();
       authorizeUpload = true;
+      finalized = [];
     });
 
     const startUpload = () =>
@@ -146,6 +157,120 @@ export const describeServer = (name: string, create: () => Promise<TestServer>) 
       await expect(repositories.uploadSessions.findById(started.upload.id)).resolves.toMatchObject({
         status: "completed",
         resourceId: resource?.id,
+      });
+      expect(finalized).toEqual([resource?.id]);
+    });
+
+    it("finalizes a reused upload onto the existing resource", async () => {
+      const first = await startUpload();
+      await givenUploadedObject(first.upload.id);
+      const finished = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: first.upload.id,
+        })
+        .unwrap();
+
+      const reused = await startUpload();
+      expect(reused).toMatchObject({ reused: true, candidate: finished.resource });
+      expect(reused).not.toHaveProperty("target");
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+
+      // No object was stored for the reused session; finalize still attaches and runs the hook.
+      const finalizedResult = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: reused.upload.id,
+        })
+        .unwrap();
+
+      expect(finalizedResult.resource.id).toBe(finished.resource.id);
+      // Both the original upload and the reused finalize ran the kind finalizer.
+      expect(finalized).toEqual([finished.resource.id, finished.resource.id]);
+      await expect(repositories.resources.findMany({})).resolves.toHaveLength(1);
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "completed",
+        resourceId: finished.resource.id,
+      });
+    });
+
+    it("attaches a new matching candidate when the original resource is replaced", async () => {
+      // The first upload stores the asset and its resource, which becomes the reuse candidate.
+      const first = await startUpload();
+      await givenUploadedObject(first.upload.id);
+      const finished = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: first.upload.id,
+        })
+        .unwrap();
+
+      // A second session sees the stored bytes and is deduplicated against that resource.
+      const reused = await startUpload();
+      expect(reused).toMatchObject({ reused: true, candidate: finished.resource });
+
+      // Before finalize, the candidate is removed and another matching resource replaces it.
+      await repositories.resources.delete([finished.resource.id]);
+      const replacement = await repositories.resources.insert(
+        newResource({ assetId: finished.resource.assetId }),
+      );
+
+      // Finalize re-runs deduplication and attaches the replacement without needing uploaded bytes.
+      const finalizedResult = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: reused.upload.id,
+        })
+        .unwrap();
+
+      expect(finalizedResult.resource.id).toBe(replacement.id);
+      expect(finalized).toEqual([finished.resource.id, replacement.id]);
+      await expect(repositories.resources.findMany({})).resolves.toMatchObject([
+        { id: replacement.id },
+      ]);
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "completed",
+        resourceId: replacement.id,
+        deduplicated: true,
+      });
+    });
+
+    it("fails retryably when a reused candidate disappears before finalize", async () => {
+      const first = await startUpload();
+      await givenUploadedObject(first.upload.id);
+      const finished = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: first.upload.id,
+        })
+        .unwrap();
+
+      const reused = await startUpload();
+      await repositories.resources.delete([finished.resource.id]);
+
+      await expect(
+        server.uploads
+          .finalize({
+            execution: { buckets: definition.buckets },
+            uploadId: reused.upload.id,
+          })
+          .unwrap(),
+      ).rejects.toMatchObject({
+        code: ServiceErrorCode.PRECONDITION_FAILED,
+        message: "Upload reuse candidate is no longer available",
+      });
+
+      // Only the initial upload ran the finalizer; the failed reused finalize did not.
+      expect(finalized).toEqual([finished.resource.id]);
+      await expect(repositories.resources.findMany({})).resolves.toHaveLength(0);
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
       });
     });
   });

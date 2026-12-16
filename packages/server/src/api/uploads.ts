@@ -69,7 +69,9 @@ export class SuitcaseUploads<TDefinition extends AnyDefinition> {
    *
    * Another advantage of the initialization step together with the verification claims is that
    * this function can also deduplicate the requested upload based on existing resources and
-   * assets, possibly not requiring any further upload at all.
+   * assets, possibly not requiring any further upload at all. A reuse candidate comes back with
+   * no upload target, but the session stays pending until finalize, which remains the terminal
+   * step and runs the kind's finalize hook.
    *
    * This method does not actually upload the file; it only prepares a session that can be used
    * to perform the upload according to the defined constraints.
@@ -96,6 +98,7 @@ export class SuitcaseUploads<TDefinition extends AnyDefinition> {
    * the object is stored within the storage-layer correctly and its integrity is verified
    * against the initial upload constraints, and is re-evaluated against any deduplication,
    * reuse policies, and any other relevant authorizer defined in the Suitcase definition(s).
+   * It is always the terminal step, including for uploads that skipped the byte transfer.
    *
    * This method ensures that the upload is either reused or promoted to a new resource,
    * depending on the deduplication and reuse policies.

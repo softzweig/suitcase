@@ -199,6 +199,7 @@ const givenSession = async (
     mimeType: "image/png",
     owner: overrides.owner ?? { userId: "u_1" },
     resourceId: null,
+    deduplicated: false,
     size,
     status: overrides.status ?? "pending",
     updatedAt: null,

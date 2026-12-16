@@ -267,6 +267,7 @@ const givenSession = (given: Given, overrides: Partial<UploadSession> = {}) =>
   given.repositories.uploadSessionRepo.insert({
     status: "pending",
     resourceId: null,
+    deduplicated: false,
     kind: "userAvatar",
     owner: { userId: "u_1" },
     intent: { folderId: "docs" },
@@ -459,7 +460,13 @@ describe("UploadService", () => {
         reusePolicy: { type: "auto" },
       }).unwrap();
 
-      expect(result).toMatchObject({ reused: true, resource });
+      expect(result).toMatchObject({ reused: true, candidate: resource });
+      expect(result).not.toHaveProperty("target");
+      await expect(sessionOf(given, result.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
     });
 
     it("reuses using the decorated metadata", async () => {
@@ -477,7 +484,7 @@ describe("UploadService", () => {
         reusePolicy: { type: "auto" },
       }).unwrap();
 
-      expect(result).toMatchObject({ reused: true, resource });
+      expect(result).toMatchObject({ reused: true, candidate: resource });
     });
 
     test.for([
@@ -641,11 +648,12 @@ describe("UploadService", () => {
         reusePolicy: { type: "exact", asset },
       }).unwrap();
 
-      expect(result).toMatchObject({ reused: true, resource });
+      expect(result).toMatchObject({ reused: true, candidate: resource });
       expect(result).not.toHaveProperty("target");
       await expect(sessionOf(given, result.upload.id)).resolves.toMatchObject({
-        status: "completed",
-        resourceId: resource.id,
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
       });
     });
 
@@ -659,10 +667,11 @@ describe("UploadService", () => {
 
       const result = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
 
-      expect(result.reused).toBe(true);
+      expect(result).toMatchObject({ reused: true, candidate: resource });
       await expect(sessionOf(given, result.upload.id)).resolves.toMatchObject({
-        status: "completed",
-        resourceId: resource.id,
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
       });
     });
 
@@ -960,6 +969,244 @@ describe("UploadService", () => {
         resourceId: resource.id,
       });
       expect(onFinalize).toHaveBeenCalledWith(expect.objectContaining({ asset, resource }));
+    });
+
+    it("completes a reused upload through finalize and runs the kind's finalize hook", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const resource = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+
+      expect(started).toMatchObject({ reused: true, candidate: resource });
+      // No bytes were transferred, so finalize resolves a candidate again through the usual path.
+      const finalized = await finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap();
+
+      expect(finalized).toMatchObject({ resource });
+      expect(onFinalize).toHaveBeenCalledTimes(1);
+      expect(onFinalize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          asset,
+          resource,
+          owner: { userId: "u_1" },
+          intent: { folderId: "docs" },
+        }),
+      );
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "completed",
+        resourceId: resource.id,
+      });
+      await expect(given.repositories.resourceRepo.findMany({})).resolves.toHaveLength(1);
+    });
+
+    it("fails retryably when the reused candidate disappears before finalize", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const resource = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+
+      await given.repositories.resourceRepo.delete([resource.id]);
+
+      await expect(
+        finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap(),
+      ).rejects.toMatchObject({
+        code: ServiceErrorCode.PRECONDITION_FAILED,
+        message: "Upload reuse candidate is no longer available",
+      });
+
+      // Nothing was promoted from an object that was never uploaded, and the session stays open.
+      await expect(given.repositories.resourceRepo.findMany({})).resolves.toHaveLength(0);
+      await expect(given.repositories.assetRepo.findMany({})).resolves.toHaveLength(1);
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+      expect(onFinalize).not.toHaveBeenCalled();
+    });
+
+    it("re-resolves a new reuse candidate at finalize", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const original = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+
+      await given.repositories.resourceRepo.delete([original.id]);
+      const replacement = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+
+      const finalized = await finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap();
+
+      expect(finalized).toMatchObject({ resource: replacement });
+      expect(onFinalize).toHaveBeenCalledWith(
+        expect.objectContaining({ asset, resource: replacement }),
+      );
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "completed",
+        resourceId: replacement.id,
+      });
+    });
+
+    it("fails retryably when the reused candidate's asset is claimed for purge", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const resource = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+
+      await given.repositories.assetRepo.patch(asset.id, { status: AssetStatus.PURGING });
+
+      await expect(
+        finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap(),
+      ).rejects.toMatchObject({
+        code: ServiceErrorCode.PRECONDITION_FAILED,
+        message: "Upload reuse candidate is no longer available",
+      });
+
+      // The resource stays untouched, no resource is promoted, and the session can still retry.
+      await expect(given.repositories.resourceRepo.findById(resource.id)).resolves.toMatchObject({
+        id: resource.id,
+      });
+      await expect(given.repositories.resourceRepo.findMany({})).resolves.toHaveLength(1);
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+      expect(onFinalize).not.toHaveBeenCalled();
+    });
+
+    it("lets a deduplicated upload retry after its finalize hook fails", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const resource = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+      onFinalize.mockRejectedValueOnce(new Error("hook exploded"));
+
+      await expect(
+        finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap(),
+      ).rejects.toThrow();
+
+      // The reused resource is not ours to delete, and the pending session stays retryable.
+      await expect(given.repositories.resourceRepo.findById(resource.id)).resolves.toMatchObject({
+        id: resource.id,
+      });
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+      expect(onFinalize).toHaveBeenCalledTimes(1);
+
+      await finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap();
+
+      expect(onFinalize).toHaveBeenCalledTimes(2);
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "completed",
+        resourceId: resource.id,
+      });
+      await expect(given.repositories.resourceRepo.findMany({})).resolves.toHaveLength(1);
+    });
+
+    it("fails retryably when a deduplicated session is finalized with reuse disabled", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const resource = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+
+      await expect(
+        finalizeUpload(given, started.upload.id, { type: "none" }).unwrap(),
+      ).rejects.toMatchObject({
+        code: ServiceErrorCode.PRECONDITION_FAILED,
+        message: "Upload reuse candidate is no longer available",
+      });
+
+      await expect(given.repositories.resourceRepo.findById(resource.id)).resolves.toMatchObject({
+        id: resource.id,
+      });
+      await expect(given.repositories.resourceRepo.findMany({})).resolves.toHaveLength(1);
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+      expect(onFinalize).not.toHaveBeenCalled();
+    });
+
+    it("fails retryably when the candidate no longer matches after its metadata changes", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const resource = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+
+      await given.repositories.resourceRepo.patch(resource.id, {
+        metadata: { source: "changed" },
+      });
+
+      await expect(
+        finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap(),
+      ).rejects.toMatchObject({
+        code: ServiceErrorCode.PRECONDITION_FAILED,
+        message: "Upload reuse candidate is no longer available",
+      });
+
+      await expect(given.repositories.resourceRepo.findById(resource.id)).resolves.toMatchObject({
+        id: resource.id,
+        metadata: { source: "changed" },
+      });
+      await expect(given.repositories.resourceRepo.findMany({})).resolves.toHaveLength(1);
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+      expect(onFinalize).not.toHaveBeenCalled();
+    });
+
+    it("keeps a deduplicated session pending when the owner authorizer refuses finalize", async () => {
+      const given = await givenService();
+      const asset = await givenAsset(given);
+      const resource = await givenResource(given, {
+        assetId: asset.id,
+        metadata: { source: "test" },
+      });
+      const started = await initializeUpload(given, { reusePolicy: { type: "auto" } }).unwrap();
+      onAuthorize.mockReturnValue(false);
+
+      await expect(
+        finalizeUpload(given, started.upload.id, { type: "auto" }).unwrap(),
+      ).rejects.toMatchObject({ code: ServiceErrorCode.FORBIDDEN });
+
+      await expect(given.repositories.resourceRepo.findById(resource.id)).resolves.toMatchObject({
+        id: resource.id,
+      });
+      await expect(sessionOf(given, started.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+      expect(onFinalize).not.toHaveBeenCalled();
     });
 
     it("creates a resource when the bytes match but the metadata does not", async () => {

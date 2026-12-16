@@ -1,5 +1,5 @@
 {
-  "id": "1efb0f19-410d-4443-b2c1-d31e306ce502",
+  "id": "aa73046c-7ed4-491f-bc49-0973b198cb69",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -301,6 +301,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "deduplicated": {
+          "name": "deduplicated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "kind": {
           "name": "kind",

@@ -28,6 +28,7 @@ CREATE TABLE "upload_sessions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"status" text NOT NULL,
 	"resource_id" uuid,
+	"deduplicated" boolean DEFAULT false NOT NULL,
 	"kind" text NOT NULL,
 	"owner" jsonb NOT NULL,
 	"intent" jsonb,

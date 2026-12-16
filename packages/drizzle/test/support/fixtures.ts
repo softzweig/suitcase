@@ -49,6 +49,7 @@ export const newUploadSession = (overrides: Partial<UploadSession> = {}) =>
     id: crypto.randomUUID(),
     status: "pending",
     resourceId: null,
+    deduplicated: false,
     kind: "s3",
     owner: { userId: "u_1" },
     intent: null,

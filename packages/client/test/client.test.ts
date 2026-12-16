@@ -16,6 +16,7 @@ import {
   file,
   finalized,
   operations,
+  resource,
   reused,
   reusing,
   sendTo,
@@ -194,12 +195,42 @@ describe("uploading", () => {
     expect(sentClaims(calls)).toMatchObject({ metadata });
   });
 
-  test("returns the resource without sending bytes when the backend reuses one", async () => {
+  test("finalizes a reused upload without sending bytes", async () => {
     const { calls, client, transferred } = createClient(reusing());
 
     await expect(upload(client)).resolves.toEqual(reused);
 
-    expect(operations(calls)).toEqual(["uploads.constraints", "uploads.initialize"]);
+    expect(operations(calls)).toEqual([
+      "uploads.constraints",
+      "uploads.initialize",
+      "uploads.finalize",
+    ]);
+    expect(transferred).toEqual([]);
+  });
+
+  test("returns what finalize settled on for a reused upload", async () => {
+    const settled = { resource: { ...resource, label: "renamed" }, upload: session };
+    const { calls, client } = createClient(reusing({ "uploads.finalize": settled }));
+
+    await expect(upload(client)).resolves.toEqual({ ...settled, reused: true });
+    expect(operations(calls)).toEqual([
+      "uploads.constraints",
+      "uploads.initialize",
+      "uploads.finalize",
+    ]);
+  });
+
+  test("surfaces a reused upload's finalize failure without transferring bytes", async () => {
+    const { calls, client, transferred } = createClient(
+      reusing({ "uploads.finalize": new Error("candidate disappeared") }),
+    );
+
+    await expect(upload(client)).rejects.toThrow("candidate disappeared");
+    expect(operations(calls)).toEqual([
+      "uploads.constraints",
+      "uploads.initialize",
+      "uploads.finalize",
+    ]);
     expect(transferred).toEqual([]);
   });
 });
@@ -267,6 +298,19 @@ describe("cancellation", () => {
       { "uploads.constraints": constraints(), "uploads.initialize": sendTo() },
       { transfer: async () => controller.abort() },
     );
+
+    await expect(upload(client, { signal: controller.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(operations(calls)).toEqual(["uploads.constraints", "uploads.initialize"]);
+    expect(transferred).toEqual([]);
+  });
+
+  test("does not finalize a reused upload aborted between initialize and finalize", async () => {
+    const controller = new AbortController();
+    const { calls, client, transferred } = createClient(reusing(), {
+      onInitialize: () => controller.abort(),
+    });
 
     await expect(upload(client, { signal: controller.signal })).rejects.toMatchObject({
       name: "AbortError",

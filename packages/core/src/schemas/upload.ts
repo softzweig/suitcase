@@ -29,6 +29,11 @@ export const UploadSessionSchema = AssetData.extend({
   // It represents the resource that was created as a result of this upload.
   resourceId: z.uuid().nullable(),
 
+  // Whether initialization skipped the byte transfer because a reusable candidate already held
+  // the bytes. Finalize resolves a candidate again, so this only records that a missing candidate
+  // must fail retryably instead of promoting bytes that were never uploaded.
+  deduplicated: z.boolean(),
+
   // The kind this upload resolves into, so a session can be queried by the kind it will become.
   kind: z.string().max(512),
 

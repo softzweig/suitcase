@@ -126,6 +126,9 @@ const uploadSessions = sqliteTable(
       onDelete: "set null",
       onUpdate: "cascade",
     }),
+    // Set when initialize skipped the transfer for a reuse candidate. Finalize re-resolves a
+    // candidate, and uses this to fail retryably if none is left instead of promoting no bytes.
+    deduplicated: integer("deduplicated", { mode: "boolean" }).notNull().default(false),
     kind: text("kind").notNull(),
     // Resolved and validated at init, then copied onto the resource at
     // finalize: the decision the session was authorized under, not a re-guess.
