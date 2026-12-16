@@ -4,6 +4,7 @@ import { createMemoryBucketConfig } from "@softzweig/suitcase-server/memory";
 import type { SuitcaseRepositories } from "@softzweig/suitcase-server/repository";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { newResource } from "../support/fixtures.js";
 
 const UPLOAD_BUCKET = "upload";
 const ASSET_BUCKET = "assets";
@@ -194,6 +195,48 @@ export const describeServer = (name: string, create: () => Promise<TestServer>) 
       await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
         status: "completed",
         resourceId: finished.resource.id,
+      });
+    });
+
+    it("attaches a new matching candidate when the original resource is replaced", async () => {
+      // The first upload stores the asset and its resource, which becomes the reuse candidate.
+      const first = await startUpload();
+      await givenUploadedObject(first.upload.id);
+      const finished = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: first.upload.id,
+        })
+        .unwrap();
+      finalized.length = 0;
+
+      // A second session sees the stored bytes and is deduplicated against that resource.
+      const reused = await startUpload();
+      expect(reused).toMatchObject({ reused: true, candidate: finished.resource });
+
+      // Before finalize, the candidate is removed and another matching resource replaces it.
+      await repositories.resources.delete([finished.resource.id]);
+      const replacement = await repositories.resources.insert(
+        newResource({ assetId: finished.resource.assetId }),
+      );
+
+      // Finalize re-runs deduplication and attaches the replacement without needing uploaded bytes.
+      const finalizedResult = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: reused.upload.id,
+        })
+        .unwrap();
+
+      expect(finalizedResult.resource.id).toBe(replacement.id);
+      expect(finalized).toEqual([replacement.id]);
+      await expect(repositories.resources.findMany({})).resolves.toMatchObject([
+        { id: replacement.id },
+      ]);
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "completed",
+        resourceId: replacement.id,
+        deduplicated: true,
       });
     });
 

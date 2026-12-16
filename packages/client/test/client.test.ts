@@ -306,6 +306,19 @@ describe("cancellation", () => {
     expect(transferred).toEqual([]);
   });
 
+  test("does not finalize a reused upload aborted between initialize and finalize", async () => {
+    const controller = new AbortController();
+    const { calls, client, transferred } = createClient(reusing(), {
+      onInitialize: () => controller.abort(),
+    });
+
+    await expect(upload(client, { signal: controller.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(operations(calls)).toEqual(["uploads.constraints", "uploads.initialize"]);
+    expect(transferred).toEqual([]);
+  });
+
   test("hands the caller's signal to the transfer", async () => {
     const controller = new AbortController();
     const seen: { signal?: AbortSignal; size: number }[] = [];
