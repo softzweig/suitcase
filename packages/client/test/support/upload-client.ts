@@ -50,7 +50,10 @@ export const constraints = (
   ...overrides,
 });
 
-/** The backend reusing bytes it already has: nothing is transferred. */
+/** What initialize answers when the backend already has the bytes: a candidate, no target. */
+export const reuseCandidate = { candidate: resource, reused: true, upload: session } as const;
+
+/** The backend reusing bytes it already has: nothing is transferred, finalize still runs. */
 export const reused = { resource, reused: true, upload: session } as const;
 
 /** The backend asking for the bytes, at a target of the test's choosing. */
@@ -73,7 +76,8 @@ export const sentClaims = (calls: readonly OperationRequest[]) => {
 /** Ready-made answers for an upload the backend settles by reusing what it stores. */
 export const reusing = (overrides: Answers = {}): Answers => ({
   "uploads.constraints": constraints(),
-  "uploads.initialize": reused,
+  "uploads.finalize": finalized,
+  "uploads.initialize": reuseCandidate,
   ...overrides,
 });
 

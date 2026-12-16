@@ -28,6 +28,8 @@ const givenServer = async (authorize = true) => {
     [ASSET_BUCKET]: createMemoryBucketConfig(ASSET_STORAGE),
   };
 
+  const finalized: { owner: { userId: string }; resourceId: string }[] = [];
+
   const definition = Suitcase.withBuckets(buckets).withResources(({ owner, read, resource }) => {
     const user = owner({ schema: z.object({ userId: z.string() }), authorize: () => authorize });
 
@@ -36,7 +38,12 @@ const givenServer = async (authorize = true) => {
         bucket: ASSET_BUCKET,
         owner: user,
         read: read({ expose: () => true }),
-        upload: user.upload({ ownedBy: () => ({ userId: "u_1" }) }),
+        upload: user.upload({
+          ownedBy: () => ({ userId: "u_1" }),
+          finalize: ({ owner: uploadOwner, resource: uploaded }) => {
+            finalized.push({ owner: uploadOwner, resourceId: uploaded.id });
+          },
+        }),
       }),
     };
   });
@@ -53,6 +60,7 @@ const givenServer = async (authorize = true) => {
 
   return {
     buckets,
+    finalized,
     server,
     repositories: adapters.repositories,
     api: server.forExecution({}),
@@ -117,6 +125,33 @@ describe("createSuitcaseServer", () => {
       await expect(startUpload(given).unwrap()).rejects.toMatchObject({
         code: ServiceErrorCode.FORBIDDEN,
       });
+    });
+
+    it("finalizes a reused upload and attaches the existing resource to its owner", async () => {
+      const given = await givenServer();
+      const { resource } = await givenResource(given);
+      given.finalized.length = 0;
+
+      const started = await startUpload(given).unwrap();
+      expect(started).toMatchObject({ reused: true, candidate: resource });
+      expect(started).not.toHaveProperty("target");
+      await expect(
+        given.repositories.uploadSessions.findById(started.upload.id),
+      ).resolves.toMatchObject({ status: "pending", resourceId: null });
+
+      // No bytes were stored for this session; finalize resolves the candidate and runs the kind.
+      const finalizedResult = await given.api.uploads
+        .finalize({ uploadId: started.upload.id })
+        .unwrap();
+
+      expect(finalizedResult.resource.id).toBe(resource.id);
+      expect(given.finalized).toEqual([{ owner: { userId: "u_1" }, resourceId: resource.id }]);
+      await expect(
+        given.repositories.resources.findMany({ kind: "userAvatar" }),
+      ).resolves.toHaveLength(1);
+      await expect(
+        given.repositories.uploadSessions.findById(started.upload.id),
+      ).resolves.toMatchObject({ status: "completed", resourceId: resource.id });
     });
 
     it("serves the resource and asset endpoints from the same handle", async () => {

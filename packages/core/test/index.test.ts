@@ -31,6 +31,7 @@ const uploadSession = {
   id: ID,
   status: UploadStatus.PENDING,
   resourceId: null,
+  deduplicated: false,
   kind: "user-avatar",
   owner: { userId: "u_1" },
   intent: null,
@@ -115,6 +116,16 @@ describe("UploadSessionSchema", () => {
     const session = UploadSessionSchema.parse({ ...uploadSession, intent: { folderId: "docs" } });
 
     expect(session.intent).toEqual({ folderId: "docs" });
+  });
+
+  it("records when initialization skipped the transfer for a reuse candidate", () => {
+    const session = UploadSessionSchema.parse({ ...uploadSession, deduplicated: true });
+
+    expect(session.deduplicated).toBe(true);
+  });
+
+  it("rejects a non-boolean deduplicated marker", () => {
+    expect(() => UploadSessionSchema.parse({ ...uploadSession, deduplicated: "yes" })).toThrow();
   });
 
   it("rejects an intent that is not an object", () => {

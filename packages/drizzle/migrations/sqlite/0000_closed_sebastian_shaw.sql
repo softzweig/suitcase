@@ -34,6 +34,7 @@ CREATE TABLE `upload_sessions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`status` text NOT NULL,
 	`resource_id` text,
+	`deduplicated` integer DEFAULT false NOT NULL,
 	`kind` text NOT NULL,
 	`owner` text NOT NULL,
 	`intent` text,

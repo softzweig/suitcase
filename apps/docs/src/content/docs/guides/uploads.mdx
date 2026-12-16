@@ -18,10 +18,11 @@ the backend reuse content it already stores.
 2. **Process locally.** Apply the client's processor rules to the picked file, then check the
    result against those limits.
 3. **Initialize.** `uploads.initialize` validates the claims, resolves the owner, and creates a
-   session.
+   session. When the bytes are already stored it returns a reuse candidate and no upload target.
 4. **Send the bytes.** The client PUTs them to the presigned target, with its headers verbatim.
-5. **Finalize.** `uploads.finalize` verifies the object, promotes or reuses the asset, and creates
-   the resource.
+   This step is skipped for a reused upload.
+5. **Finalize.** `uploads.finalize` verifies the object, promotes or reuses the asset, attaches
+   the resource, and runs the kind's `finalize` hook. It always runs, reused uploads included.
 
 </Steps>
 
@@ -95,9 +96,10 @@ upload policy; metadata is stored with the resource and participates in reuse an
 
 ## Reuse and deduplication
 
-`uploads.initialize` may answer with `reused: true` and an existing resource. That means the backend
-already stores these bytes for this owner and kind, so no upload is needed. The client returns that
-resource with `reused: true` and never sends a request body.
+`uploads.initialize` may answer with `reused: true` and an existing resource candidate. That means
+the backend already stores these bytes for this owner and kind, so no upload is needed. The client
+never sends a request body, but still calls `uploads.finalize`, which resolves the candidate, attaches
+the resource, and runs the kind's `finalize` hook. The result comes back with `reused: true`.
 
 ```ts
 const { resource, reused } = await client.upload.start({ kind: "avatar", file });
@@ -112,7 +114,7 @@ The lookup is scoped to the kind's bucket:
 
 1. Find an asset with the same hash.
 2. Find a resource with that asset, kind, owner, and metadata.
-3. If both exist, complete the session and skip the transfer.
+3. If both exist, initialize records the candidate and skips the transfer; finalize then attaches it.
 4. If only the asset exists, finalize attaches a new resource to it.
 5. Otherwise, promote the upload and insert the asset.
 

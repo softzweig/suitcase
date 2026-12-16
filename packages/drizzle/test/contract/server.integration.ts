@@ -22,6 +22,9 @@ const claims = {
 /** Lets one test refuse the upload from the kind's owner authorizer. */
 let authorizeUpload = true;
 
+/** The resources whose kind finalizer ran. */
+const finalized: string[] = [];
+
 /**
  * A definition with a single uploadable kind. Storage is in memory on purpose: the database is
  * what these tests exercise, and the buckets are the definition's own business.
@@ -40,7 +43,13 @@ const definition = Suitcase.withBuckets({
       bucket: ASSET_BUCKET,
       owner: user,
       read: read({ expose: () => true }),
-      upload: user.upload({ mimeTypes: [claims.mimeType], ownedBy: () => ({ userId: "u_1" }) }),
+      upload: user.upload({
+        mimeTypes: [claims.mimeType],
+        ownedBy: () => ({ userId: "u_1" }),
+        finalize: ({ resource }) => {
+          finalized.push(resource.id);
+        },
+      }),
     }),
   };
 });
@@ -73,6 +82,7 @@ export const describeServer = (name: string, create: () => Promise<TestServer>) 
     beforeEach(async () => {
       await connection.reset();
       authorizeUpload = true;
+      finalized.length = 0;
     });
 
     const startUpload = () =>
@@ -146,6 +156,79 @@ export const describeServer = (name: string, create: () => Promise<TestServer>) 
       await expect(repositories.uploadSessions.findById(started.upload.id)).resolves.toMatchObject({
         status: "completed",
         resourceId: resource?.id,
+      });
+      expect(finalized).toEqual([resource?.id]);
+    });
+
+    it("finalizes a reused upload onto the existing resource", async () => {
+      const first = await startUpload();
+      await givenUploadedObject(first.upload.id);
+      const finished = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: first.upload.id,
+        })
+        .unwrap();
+      finalized.length = 0;
+
+      const reused = await startUpload();
+      expect(reused).toMatchObject({ reused: true, candidate: finished.resource });
+      expect(reused).not.toHaveProperty("target");
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
+      });
+
+      // No object was stored for the reused session; finalize still attaches and runs the hook.
+      const finalizedResult = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: reused.upload.id,
+        })
+        .unwrap();
+
+      expect(finalizedResult.resource.id).toBe(finished.resource.id);
+      expect(finalized).toEqual([finished.resource.id]);
+      await expect(repositories.resources.findMany({})).resolves.toHaveLength(1);
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "completed",
+        resourceId: finished.resource.id,
+      });
+    });
+
+    it("fails retryably when a reused candidate disappears before finalize", async () => {
+      const first = await startUpload();
+      await givenUploadedObject(first.upload.id);
+      const finished = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: first.upload.id,
+        })
+        .unwrap();
+      finalized.length = 0;
+
+      const reused = await startUpload();
+      await repositories.resources.delete([finished.resource.id]);
+
+      await expect(
+        server.uploads
+          .finalize({
+            execution: { buckets: definition.buckets },
+            uploadId: reused.upload.id,
+          })
+          .unwrap(),
+      ).rejects.toMatchObject({
+        code: ServiceErrorCode.PRECONDITION_FAILED,
+        message: "Upload reuse candidate is no longer available",
+      });
+
+      expect(finalized).toEqual([]);
+      await expect(repositories.resources.findMany({})).resolves.toHaveLength(0);
+      await expect(repositories.uploadSessions.findById(reused.upload.id)).resolves.toMatchObject({
+        status: "pending",
+        resourceId: null,
+        deduplicated: true,
       });
     });
   });

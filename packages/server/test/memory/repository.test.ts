@@ -374,6 +374,7 @@ describe("memory usage", () => {
         mimeType: "image/png",
         owner: { userId },
         resourceId: null,
+        deduplicated: false,
         size,
         status: "pending",
         updatedAt: null,

@@ -51,6 +51,7 @@ const settled: Settled = {
     mimeType: "image/png",
     owner,
     resourceId: RESOURCE_ID,
+    deduplicated: true,
     size: 12,
     status: "completed",
     updatedAt: null,

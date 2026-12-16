@@ -99,7 +99,8 @@ function assertWithinLimits({ maxSize, mimeTypes }: UploadConstraintsResult, fil
  * Runs one upload in the order the backend expects: learn the kind's limits, apply the
  * processors that ask for this file, check the result against those limits, claim what it is,
  * let the backend reuse or hand out a target, send the bytes, and finalize. A reused upload
- * never sends bytes.
+ * never sends bytes, but still finalizes so the backend can attach the candidate and run the
+ * kind's finalize hook.
  *
  * The limits are checked on what will actually be sent, never on the file as picked: a processor
  * may shrink it into range or turn it into an allowed type, and only the server's view of the
@@ -146,15 +147,9 @@ export async function startUpload<
     kind,
   });
 
-  if (initialized.reused) {
-    return {
-      resource: initialized.resource,
-      reused: true,
-      upload: initialized.upload,
-    } as const;
+  if (!initialized.reused) {
+    await deps.transfer(initialized.target, bytes, signal);
   }
-
-  await deps.transfer(initialized.target, bytes, signal);
 
   signal?.throwIfAborted();
   const finalized = await deps.operations.uploads.finalize({
@@ -163,6 +158,6 @@ export async function startUpload<
 
   return {
     ...finalized,
-    reused: false,
+    reused: initialized.reused,
   } as const;
 }

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "70da8345-513b-4621-8d2d-3c3e9d82dc96",
+  "id": "8aee4f4b-53ca-49d9-9c4f-7f356e7c0a99",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "assets": {
@@ -225,6 +225,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "deduplicated": {
+          "name": "deduplicated",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "kind": {
           "name": "kind",

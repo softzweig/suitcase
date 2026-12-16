@@ -84,8 +84,8 @@ Suitcase treats the content hash as the identity of the bytes. With the default 
 
 1. `uploads.initialize` looks for an asset in the kind's bucket with the same hash.
 2. It then looks for a resource with that asset, kind, and owner.
-3. If both exist, the session completes immediately. `client.upload.start` returns `reused: true`
-   and no request body is sent.
+3. If both exist, the transfer is skipped. `client.upload.start` still finalizes the session, which
+   attaches the existing resource and runs the kind's `finalize` hook, then returns `reused: true`.
 4. If the asset exists but no matching resource does, the client may still upload into the session
    bucket, but finalize links the new resource to the existing asset instead of storing a second
    copy in the asset bucket.

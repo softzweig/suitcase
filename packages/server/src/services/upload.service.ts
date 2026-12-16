@@ -161,7 +161,8 @@ export class UploadService<
    *
    * Another advantage of the initialization step together with the verification claims is that
    * this function can also deduplicate the requested upload based on existing resources and
-   * assets, possibly not requiring any further upload at all.
+   * assets, possibly not requiring any further upload at all. A reusable candidate is returned
+   * without an upload target, but the session stays pending; finalize remains the terminal step.
    *
    * This method does not actually upload the file; it only prepares a session that can be used
    * to perform the upload according to the defined constraints.
@@ -254,6 +255,7 @@ export class UploadService<
           expiresAt: expiresAt.toISOString(),
           kind,
           resourceId: null,
+          deduplicated: false,
           status: UploadStatus.PENDING,
           owner,
         });
@@ -264,18 +266,17 @@ export class UploadService<
           reusePolicy,
         }).unwrap();
 
-        // Nothing has to be uploaded: the session resolves onto whatever already holds the bytes,
-        // so it is completed here instead of being left pending with nothing left to do.
+        // Nothing has to be transferred when a candidate already holds the bytes, but the
+        // session stays pending: finalize remains the single terminal step and runs the kind's
+        // finalize hook. Only the byte transfer is skipped.
         if (result.candidate) {
           const resolved = await ctx.uploadSessionRepo.patch(upload.id, {
-            resourceId: result.candidate.id,
-            status: UploadStatus.COMPLETED,
+            deduplicated: true,
           });
 
           return {
             upload: resolved,
             reuseCandidate: result.candidate,
-            reuseAsset: result.asset,
             reused: true,
           } as const;
         }
@@ -283,7 +284,6 @@ export class UploadService<
         return {
           upload,
           reuseCandidate: null,
-          reuseAsset: result.asset,
           reused: false,
         } as const;
       });
@@ -291,7 +291,7 @@ export class UploadService<
       if (dedupe.reuseCandidate) {
         return {
           upload: dedupe.upload,
-          resource: dedupe.reuseCandidate,
+          candidate: dedupe.reuseCandidate,
           reused: true,
         } as const;
       }
@@ -324,7 +324,8 @@ export class UploadService<
    * reuse policies, and any other relevant authorizer defined in the Suitcase definition(s).
    *
    * This method ensures that the upload is either reused or promoted to a new resource,
-   * depending on the deduplication and reuse policies.
+   * depending on the deduplication and reuse policies. A deduplicated session re-resolves a
+   * reusable candidate here and fails retryably when none is left.
    *
    * @see {@link initialize}
    * @human
@@ -363,6 +364,14 @@ export class UploadService<
           mutexAcquired = true; // Only allow releases since we now hold the lock on this upload ~vz
           return this.deduplicateAndAuthorize({ execution, upload, reusePolicy }).unwrap();
         });
+
+        // A deduplicated session skipped the transfer, so if no candidate is left there are no
+        // bytes to promote. Fail retryably and let the caller start a fresh upload instead.
+        ServiceError.assert(
+          !upload.deduplicated || Boolean(dedupe.candidate),
+          "Upload reuse candidate is no longer available",
+          { uploadId: upload.id },
+        );
 
         // Reuse what the authorization approved, or else promote the bytes and create a resource of
         // their own. Either way this is the only authorization of the upload.

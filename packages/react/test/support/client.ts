@@ -65,6 +65,7 @@ export const reused = {
     mimeType: "image/png",
     owner,
     resourceId,
+    deduplicated: true,
     size: 12,
     status: "completed",
     updatedAt: null,
@@ -120,9 +121,17 @@ export function givenClient<TDefinition extends ClientDefinition = TestDefinitio
   });
 }
 
+/** What initialize answers when the backend already has the bytes: a pending session and candidate. */
+const reuseCandidate = {
+  candidate: reused.resource,
+  reused: true,
+  upload: { ...reused.upload, resourceId: null, status: "pending" },
+} as const;
+
 /** The answers a reusing upload needs, plus whatever the test adds. */
 export const reusing = (overrides: Answers = {}): Answers => ({
   "uploads.constraints": { hasIntent: true, maxSize: null, mimeTypes: null },
-  "uploads.initialize": reused,
+  "uploads.finalize": { resource: reused.resource, upload: reused.upload },
+  "uploads.initialize": reuseCandidate,
   ...overrides,
 });
