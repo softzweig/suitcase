@@ -1,5 +1,22 @@
 # @softzweig/suitcase-drizzle
 
+## 1.4.0
+
+### Minor Changes
+
+- [#88](https://github.com/softzweig/suitcase/pull/88) [`5c7a394`](https://github.com/softzweig/suitcase/commit/5c7a394578c680455de45d758fed25d9e1469088) Thanks [@vinznt](https://github.com/vinznt)! - Deduplicated uploads now always complete through `uploads.finalize`, so the kind's `finalize` hook and resource attachment run even when no bytes were transferred. ([#86](https://github.com/softzweig/suitcase/issues/86))
+  
+  - `uploads.initialize` keeps reused sessions pending and returns a reuse `candidate` instead of a finalized `resource` with no upload target.
+  - `suitcase-client` skips only the byte transfer for reused uploads and still calls `uploads.finalize`.
+  - `UploadService.finalize` re-resolves a reusable candidate and runs the existing reuse branch. A deduplicated session with no candidate left fails retryably instead of promoting bytes that were never uploaded.
+  - `UploadSession` gains a required `deduplicated` flag, and the Postgres and SQLite schemas.
+
+### Patch Changes
+
+- Updated dependencies [[`5c7a394`](https://github.com/softzweig/suitcase/commit/5c7a394578c680455de45d758fed25d9e1469088)]:
+  - @softzweig/suitcase-core@1.2.0
+  - @softzweig/suitcase-server@2.1.0
+
 ## 1.3.1
 
 ### Patch Changes
