@@ -52,6 +52,31 @@ The returned API has:
 `usage.total` aggregates stored resources and in-flight uploads for the named owner. See
 [Usage and quotas](/suitcase/guides/usage-and-quotas/).
 
+## Scope to a transaction
+
+When the call belongs to a [Spindle](https://github.com/softzweig/spindle) transaction your
+application already opened, bind it before binding the execution:
+
+```ts
+await this.transaction(async (tx) => {
+  await ctx.suitcase
+    .withTransaction(tx)
+    .forExecution({ services: ctx.services })
+    .resources.delete({ resourceId: profile.avatarId })
+    .unwrap();
+});
+```
+
+`withTransaction` accepts the transaction-bound context a Spindle `transaction` callback receives.
+Every transaction the services open nests on it as a savepoint, so the operation follows the
+caller's commit or rollback.
+
+`SuitcaseServer` implements Spindle `Transactional` and carries the `FOLLOWS_CONTEXT` runtime
+marker. That marker is what makes Spindle rebind it with a service context, so a Spindle service
+that holds it in its context gets a transaction-bound copy automatically. Inside
+`this.transaction(async (ctx) => ...)`, operations called through `ctx.suitcase` already join that
+transaction without `withTransaction`.
+
 ## Definitions
 
 `Suitcase` is the builder. See [Defining resources](/suitcase/guides/definitions/).

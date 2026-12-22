@@ -1,4 +1,6 @@
 import { SpindleErrorCode as ServiceErrorCode } from "@softzweig/spindle-core/result";
+import { Service, type ServiceContext, ServiceError } from "@softzweig/spindle-core/service";
+import type { TransactionalContext } from "@softzweig/spindle-core/transactional";
 import { createSuitcaseServer, type ServerAdapters, Suitcase } from "@softzweig/suitcase-server";
 import { createMemoryBucketConfig } from "@softzweig/suitcase-server/memory";
 import type { SuitcaseRepositories } from "@softzweig/suitcase-server/repository";
@@ -11,6 +13,9 @@ const ASSET_BUCKET = "assets";
 /** Storage names deliberately differ from the definition keys, as a real deployment's do. */
 const UPLOAD_STORAGE = "suitcase-test-upload";
 const ASSET_STORAGE = "suitcase-test-assets";
+
+/** The context a caller opens a transaction from, before its runner binds it. */
+const transactionSource: TransactionalContext = { isInTransaction: false };
 
 /** What the client claims about the file; every test uploads the same one. */
 const claims = {
@@ -103,6 +108,22 @@ export const describeServer = (name: string, create: () => Promise<TestServer>) 
         contentType: claims.mimeType,
         checksum: { hashAlgorithm: claims.hashAlgorithm, hashHex: claims.hashHex },
       });
+
+    /** Uploads and finalizes a file, returning the resource it produced and its asset. */
+    const givenCompletedUpload = async () => {
+      const started = await startUpload();
+      await givenUploadedObject(started.upload.id);
+      const finished = await server.uploads
+        .finalize({
+          execution: { buckets: definition.buckets },
+          uploadId: started.upload.id,
+        })
+        .unwrap();
+      const asset = await repositories.assets.findById(finished.resource.assetId);
+      if (!asset) throw new Error("the upload did not produce an asset");
+
+      return { resource: finished.resource, asset };
+    };
 
     it("opens a session through the server's own services", async () => {
       const started = await startUpload();
@@ -271,6 +292,79 @@ export const describeServer = (name: string, create: () => Promise<TestServer>) 
         status: "pending",
         resourceId: null,
         deduplicated: true,
+      });
+    });
+
+    it("rolls an operation back with the transaction the caller opened", async () => {
+      const { resource, asset } = await givenCompletedUpload();
+
+      await expect(
+        connection.adapters.transaction(transactionSource, async (tx) => {
+          await server
+            .withTransaction(tx)
+            .forExecution({ buckets: definition.buckets })
+            .resources.delete({ resourceId: resource.id })
+            .unwrap();
+
+          throw new Error("rollback");
+        }),
+      ).rejects.toThrow("rollback");
+
+      await expect(repositories.resources.findById(resource.id)).resolves.toMatchObject({
+        id: resource.id,
+      });
+      await expect(repositories.assets.findById(asset.id)).resolves.toMatchObject({
+        status: "active",
+      });
+    });
+
+    it("commits an operation with the transaction the caller opened", async () => {
+      const { resource, asset } = await givenCompletedUpload();
+
+      await connection.adapters.transaction(transactionSource, async (tx) => {
+        await server
+          .withTransaction(tx)
+          .forExecution({ buckets: definition.buckets })
+          .resources.delete({ resourceId: resource.id })
+          .unwrap();
+      });
+
+      await expect(repositories.resources.findById(resource.id)).resolves.toBeNull();
+      await expect(repositories.assets.findById(asset.id)).resolves.toMatchObject({
+        status: "deleted",
+      });
+    });
+
+    it("joins the transaction of a Spindle service context automatically", async () => {
+      const { resource, asset } = await givenCompletedUpload();
+
+      type Context = ServiceContext<{ readonly suitcase: typeof server }>;
+
+      class SuitcaseCaller extends Service<Context> {
+        deleteThenRollback(resourceId: string) {
+          return this.prepareTransaction(async (ctx) => {
+            await ctx.suitcase
+              .forExecution({ buckets: definition.buckets })
+              .resources.delete({ resourceId })
+              .unwrap();
+
+            throw ServiceError.preconditionFailed("rollback");
+          });
+        }
+      }
+
+      const caller = new SuitcaseCaller(
+        { isInTransaction: false, suitcase: server },
+        connection.adapters.transaction,
+      );
+
+      await expect(caller.deleteThenRollback(resource.id).unwrap()).rejects.toThrow("rollback");
+
+      await expect(repositories.resources.findById(resource.id)).resolves.toMatchObject({
+        id: resource.id,
+      });
+      await expect(repositories.assets.findById(asset.id)).resolves.toMatchObject({
+        status: "active",
       });
     });
   });
