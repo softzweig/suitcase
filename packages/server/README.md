@@ -191,6 +191,31 @@ Results come back as `ServiceResult`, so a transport branches on `ok`/`code` or 
 edge. See `test/suitcase.test.ts` for the definition above under test, and `test/server.test.ts`
 for the API handle.
 
+### Joining an existing transaction
+
+When a call belongs to a Spindle transaction your application already opened, bind it to that
+transaction before binding the execution:
+
+```ts
+await this.transaction(async (tx) => {
+  await ctx.suitcase
+    .withTransaction(tx)
+    .forExecution({ services: ctx.services })
+    .resources.delete({ resourceId: profile.avatarId })
+    .unwrap();
+});
+```
+
+`withTransaction` accepts the transaction-bound context a Spindle `transaction` callback receives
+and returns a server view whose transactions nest on it as savepoints, so they commit or roll back
+with your own.
+
+`SuitcaseServer` implements Spindle `Transactional` and carries the `FOLLOWS_CONTEXT` runtime
+marker. That marker is what makes Spindle rebind it with a service context, so a Spindle service
+that holds it in its context gets a transaction-bound copy automatically. Inside
+`this.transaction(async (ctx) => ...)`, operations called through `ctx.suitcase` already join that
+transaction without `withTransaction`.
+
 ## Deleting
 
 Deleting is two steps. The resource row goes first, inside the caller's transaction; the asset

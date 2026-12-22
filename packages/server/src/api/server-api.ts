@@ -1,8 +1,5 @@
 import type { ServiceOperations } from "@softzweig/suitcase-core/contracts";
-import type { AssetService, AssetServiceContext } from "../services/asset.service.js";
-import type { ResourceService, ResourceServiceContext } from "../services/resource.service.js";
-import type { UploadService } from "../services/upload.service.js";
-import type { UsageService } from "../services/usage.service.js";
+import type { SuitcaseServices } from "../server.js";
 import type {
   AnyDefinition,
   InferDefinitionExecutionContext,
@@ -48,12 +45,7 @@ const apiOperations = <TDefinition extends AnyDefinition>(
 export const createSuitcaseServerApi = <TDefinition extends AnyDefinition>(
   definition: TDefinition,
   context: InferDefinitionSuppliedContext<TDefinition>,
-  services: Readonly<{
-    uploads: UploadService<TDefinition>;
-    assets: AssetService<AssetServiceContext<TDefinition>>;
-    resources: ResourceService<TDefinition, ResourceServiceContext<TDefinition>>;
-    usage: UsageService<TDefinition>;
-  }>,
+  services: SuitcaseServices<TDefinition>,
 ): SuitcaseServerApi<TDefinition> => {
   // What the hooks receive: the caller's context plus the buckets they are deciding about, added
   // here so no caller has to repeat what the definition already holds.

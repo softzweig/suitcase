@@ -1,4 +1,5 @@
 import { SpindleErrorCode as ServiceErrorCode } from "@softzweig/spindle-core/result";
+import { Service, type ServiceContext, ServiceError } from "@softzweig/spindle-core/service";
 import { createMemoryJobQueue } from "@softzweig/suitcase-job-queue";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -63,6 +64,7 @@ const givenServer = async (authorize = true) => {
     finalized,
     server,
     repositories: adapters.repositories,
+    transaction,
     api: server.forExecution({}),
   };
 };
@@ -95,6 +97,17 @@ const givenResource = async (given: Given) => {
   if (!resource || !asset) throw new Error("the upload did not produce a resource with an asset");
 
   return { session, resource, asset };
+};
+
+/** A server with one uploaded resource, its purge queue paused so a test controls the job. */
+const givenPausedResource = async () => {
+  const given = await givenServer();
+  const { resource, asset } = await givenResource(given);
+
+  await given.server.jobs.onIdle();
+  given.server.jobs.pause();
+
+  return { ...given, resource, asset };
 };
 
 describe("createSuitcaseServer", () => {
@@ -201,6 +214,93 @@ describe("createSuitcaseServer", () => {
         given.buckets[UPLOAD_BUCKET].storage.head(`uploads/${session?.id}`),
       ).resolves.toBeNull();
       await expect(given.buckets[ASSET_BUCKET].storage.head(asset.key)).resolves.toBeTruthy();
+    });
+  });
+
+  describe("withTransaction", () => {
+    it("rolls an operation back with the caller's transaction", async () => {
+      const { server, repositories, transaction, resource, asset } = await givenPausedResource();
+
+      await expect(
+        transaction({ isInTransaction: false }, async (tx) => {
+          await server
+            .withTransaction(tx)
+            .forExecution({})
+            .resources.delete({ resourceId: resource.id })
+            .unwrap();
+
+          // The resource delete and the asset mark both joined the caller's transaction.
+          await expect(repositories.resources.findById(resource.id)).resolves.toBeNull();
+          await expect(repositories.assets.findById(asset.id)).resolves.toMatchObject({
+            status: "deleted",
+          });
+
+          throw new Error("rollback");
+        }),
+      ).rejects.toThrow("rollback");
+
+      server.jobs.start();
+      await server.jobs.onIdle();
+
+      await expect(repositories.resources.findById(resource.id)).resolves.toEqual(resource);
+      await expect(repositories.assets.findById(asset.id)).resolves.toEqual(asset);
+    });
+
+    it("commits an operation with the caller's transaction", async () => {
+      const { server, repositories, transaction, resource, asset } = await givenPausedResource();
+
+      await transaction({ isInTransaction: false }, async (tx) => {
+        await server
+          .withTransaction(tx)
+          .forExecution({})
+          .resources.delete({ resourceId: resource.id })
+          .unwrap();
+      });
+
+      await expect(repositories.resources.findById(resource.id)).resolves.toBeNull();
+      await expect(repositories.assets.findById(asset.id)).resolves.toMatchObject({
+        status: "deleted",
+      });
+
+      server.jobs.start();
+      await server.jobs.onIdle();
+      await expect(repositories.assets.findById(asset.id)).resolves.toBeNull();
+    });
+
+    it("requires a context bound to a transaction", async () => {
+      const given = await givenServer();
+
+      expect(() => given.server.withTransaction({ isInTransaction: false })).toThrow(
+        "withTransaction requires a context bound to a transaction",
+      );
+    });
+  });
+
+  describe("Transactional binding", () => {
+    it("joins the transaction of a Spindle service context", async () => {
+      const { server, repositories, transaction, resource, asset } = await givenPausedResource();
+
+      type Context = ServiceContext<{ readonly suitcase: typeof server }>;
+
+      class SuitcaseCaller extends Service<Context> {
+        deleteThenRollback(resourceId: string) {
+          return this.prepareTransaction(async (ctx) => {
+            await ctx.suitcase.forExecution({}).resources.delete({ resourceId }).unwrap();
+
+            throw ServiceError.preconditionFailed("rollback");
+          });
+        }
+      }
+
+      const caller = new SuitcaseCaller({ isInTransaction: false, suitcase: server }, transaction);
+
+      await expect(caller.deleteThenRollback(resource.id).unwrap()).rejects.toThrow("rollback");
+
+      server.jobs.start();
+      await server.jobs.onIdle();
+
+      await expect(repositories.resources.findById(resource.id)).resolves.toEqual(resource);
+      await expect(repositories.assets.findById(asset.id)).resolves.toEqual(asset);
     });
   });
 });
