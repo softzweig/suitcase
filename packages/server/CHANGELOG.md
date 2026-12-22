@@ -1,5 +1,11 @@
 # @softzweig/suitcase-server
 
+## 2.2.0
+
+### Minor Changes
+
+- [#92](https://github.com/softzweig/suitcase/pull/92) [`9d97871`](https://github.com/softzweig/suitcase/commit/9d97871bca7034206e23d59101e0161deff27a89) Thanks [@vinznt](https://github.com/vinznt)! - Add `withTransaction(tx)` to `SuitcaseServer`, and make the server Spindle `Transactional` with the `FOLLOWS_CONTEXT` context-following marker, so operations join a transaction the caller already opened in their own Spindle execution: explicitly through `withTransaction`, or automatically when a Spindle service context holds the server. Every transaction Suitcase opens nests on the given transaction as a savepoint and commits or rolls back with it. Also export the `SuitcaseServices` type.
+
 ## 2.1.0
 
 ### Minor Changes
