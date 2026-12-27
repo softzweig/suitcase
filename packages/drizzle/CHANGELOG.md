@@ -1,5 +1,24 @@
 # @softzweig/suitcase-drizzle
 
+## 2.0.0
+
+### Major Changes
+
+- [`a418007`](https://github.com/softzweig/suitcase/commit/a418007bcde56912c2cc5e474e439ecc6bc31e63) Thanks [@vinznt](https://github.com/vinznt)! - Move the Spindle peers onto the 0.6 family: `@softzweig/spindle-core` is `^0.3.0`,
+  `@softzweig/spindle-drizzle` `^0.6.0` and `@softzweig/spindle-memory` `^0.3.0`.
+  
+  Repositories now page with `paginate({ where, orderBy, cursor, limit })`: Spindle replaced `list`
+  and renamed the page request's `filter` to `where`, so `SuitcaseRepository` and the Drizzle
+  repositories expose `paginate` instead of `list`. `@softzweig/suitcase-drizzle`'s
+  `AbstractDrizzleRepository` no longer carries a paging spec; it takes an optional `{ orderBy }`
+  default order instead. The in-memory repositories keep paging by `id` ascending.
+
+### Patch Changes
+
+- Updated dependencies [[`a418007`](https://github.com/softzweig/suitcase/commit/a418007bcde56912c2cc5e474e439ecc6bc31e63)]:
+  - @softzweig/suitcase-core@1.2.1
+  - @softzweig/suitcase-server@3.0.0
+
 ## 1.4.0
 
 ### Minor Changes

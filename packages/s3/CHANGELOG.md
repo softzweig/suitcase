@@ -1,5 +1,13 @@
 # @softzweig/suitcase-s3
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [[`a418007`](https://github.com/softzweig/suitcase/commit/a418007bcde56912c2cc5e474e439ecc6bc31e63)]:
+  - @softzweig/suitcase-core@1.2.1
+  - @softzweig/suitcase-server@3.0.0
+
 ## 0.2.1
 
 ### Patch Changes
