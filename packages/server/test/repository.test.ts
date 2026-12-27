@@ -2,6 +2,7 @@ import {
   AbstractRepository,
   type EntityFilter,
   type EntityInsert,
+  type FetchPageRequest,
   type RepositoryContext,
 } from "@softzweig/spindle-core/repository";
 import { describe, expect, it } from "vitest";
@@ -17,8 +18,9 @@ const createRepository = (rows: readonly Row[]) => {
   class RowRepository extends AbstractRepository<Row, RepositoryContext, RowFilter> {
     constructor() {
       // There is no executor to rebind, so the runner only flips the flag.
-      super({ isInTransaction: false }, (_context, work) => work({ isInTransaction: true }), {
-        read: (row) => row.id,
+      super({
+        context: { isInTransaction: false },
+        createTransaction: (_context, work) => work({ isInTransaction: true }),
       });
     }
 
@@ -54,14 +56,11 @@ const createRepository = (rows: readonly Row[]) => {
       return rows.filter((row) => ids.includes(row.id));
     }
 
-    protected fetchPage(
-      filter: Readonly<RowFilter> | undefined,
-      cursor: string | undefined,
-      limit: number,
-    ): Promise<Row[]> {
+    protected fetchPage(request: Readonly<FetchPageRequest<Row, RowFilter>>): Promise<Row[]> {
+      const { where, after, limit } = request;
       const matched = rows
-        .filter((row) => cursor === undefined || row.id > cursor)
-        .filter((row) => filter?.id === undefined || [filter.id].flat().includes(row.id));
+        .filter((row) => after === undefined || row.id > String(after[0]))
+        .filter((row) => where?.id === undefined || [where.id].flat().includes(row.id));
 
       return Promise.resolve(matched.slice(0, limit));
     }
@@ -133,10 +132,10 @@ describe("AbstractRepository", () => {
   it("pages through the rows in cursor order", async () => {
     const { repository } = createRepository(rows);
 
-    const first = await repository.list({ limit: 1 });
+    const first = await repository.paginate({ limit: 1 });
     expect(first.items).toEqual([{ id: "a_1", name: "first" }]);
 
-    const second = await repository.list({ limit: 1, cursor: first.nextCursor ?? undefined });
+    const second = await repository.paginate({ limit: 1, cursor: first.nextCursor ?? undefined });
     expect(second.items).toEqual([{ id: "a_2", name: "second" }]);
     expect(second.nextCursor).toBeNull();
   });
@@ -144,6 +143,6 @@ describe("AbstractRepository", () => {
   it("refuses a page limit that is not a positive integer", async () => {
     const { repository } = createRepository(rows);
 
-    await expect(repository.list({ limit: 0 })).rejects.toBeInstanceOf(RangeError);
+    await expect(repository.paginate({ limit: 0 })).rejects.toBeInstanceOf(RangeError);
   });
 });

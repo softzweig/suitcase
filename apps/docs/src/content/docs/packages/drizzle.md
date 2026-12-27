@@ -63,8 +63,9 @@ class AssetRepository extends AbstractDrizzleRepository<Asset, typeof assets, As
 }
 ```
 
-The base class builds `findOne`, `findById`, `findByIds`, `patch`, `delete`, and `transaction` on
-top of `findMany`, `insert`, `patchWhere`, and `deleteWhere`.
+The base class builds `findOne`, `findById`, `findByIds`, `patch`, `delete`, `paginate`, and
+`transaction` on top of `findMany`, `insert`, `patchWhere`, and `deleteWhere`. `paginate` reads one
+page in the requested `orderBy` with a `where` filter, a `limit`, and an opaque `cursor`.
 
 ## Filters
 

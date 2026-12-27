@@ -2,7 +2,7 @@ import type { EntityFilter } from "@softzweig/spindle-core/repository";
 import {
   type DrizzleDatabase,
   type DrizzleFilterValue,
-  pagingById,
+  type DrizzleRepositoryOptions,
   AbstractDrizzleRepository as SpindleDrizzleRepository,
 } from "@softzweig/spindle-drizzle";
 import type { SuitcaseDto } from "@softzweig/suitcase-server/repository";
@@ -40,7 +40,7 @@ type ProjectingSelect = (projection: Record<string, SQL | Column>) => {
  * Suitcase's usage endpoints need.
  *
  * Reads, writes, paging and constraint reporting come from `@softzweig/spindle-drizzle`; a
- * dialect only names its table and, when its id is not what orders its pages, its paging.
+ * dialect names its table and, when the id is not what orders its pages, a default `orderBy`.
  *
  * @human
  */
@@ -49,8 +49,8 @@ export abstract class AbstractDrizzleRepository<
   TType extends SuitcaseDto,
   TFilter extends DrizzleEntityFilter<TType> = DrizzleEntityFilter<TType>,
 > extends SpindleDrizzleRepository<TTable, TType, TFilter> {
-  constructor(db: DrizzleDatabase, table: TTable) {
-    super(db, table, pagingById<TType>(table));
+  constructor(db: DrizzleDatabase, table: TTable, options?: DrizzleRepositoryOptions<TType>) {
+    super(db, table, options);
   }
 
   /**

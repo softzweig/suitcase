@@ -101,9 +101,10 @@ class AssetRepository extends AbstractDrizzleRepository<Asset, typeof assets, As
 }
 ```
 
-The base class builds `findOne`, `findById`, `findByIds`, `patch`, `delete`, and `transaction` on top
-of `findMany`, `insert`, `patchWhere`, and `deleteWhere`. The column map for filters is derived from
-the table, so it needs no separate declaration.
+The base class builds `findOne`, `findById`, `findByIds`, `patch`, `delete`, `paginate`, and
+`transaction` on top of `findMany`, `insert`, `patchWhere`, and `deleteWhere`. `paginate` reads one
+page in the requested `orderBy` with a `where` filter, a `limit`, and an opaque `cursor`. The column
+map for filters is derived from the table, so it needs no separate declaration.
 
 If you do not use Drizzle, implement the same repository methods directly. Keep the identity rules:
 ids are generated once, updates replace whole fields, and filters match stored values. The resource

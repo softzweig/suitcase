@@ -90,6 +90,31 @@ export const describeRepositories = (name: string, create: () => Promise<TestDat
         await expect(db.resources.findByIds([])).resolves.toEqual([]);
       });
 
+      it("pages resources with a where clause and an explicit order", async () => {
+        const b = await givenResource({ fileName: "b.png", label: "paged" });
+        const a = await givenResource({ fileName: "a.png", label: "paged" });
+        const c = await givenResource({ fileName: "c.png", label: "paged" });
+        await givenResource({ fileName: "a.png", label: "other" });
+
+        const first = await db.resources.paginate({
+          where: { label: "paged" },
+          orderBy: { fileName: "asc" },
+          limit: 2,
+        });
+
+        expect(first.items).toEqual([a, b]);
+
+        const second = await db.resources.paginate({
+          where: { label: "paged" },
+          orderBy: { fileName: "asc" },
+          limit: 2,
+          cursor: first.nextCursor ?? undefined,
+        });
+
+        expect(second.items).toEqual([c]);
+        expect(second.nextCursor).toBeNull();
+      });
+
       it("matches nothing for an empty array filter", async () => {
         await givenResource();
 

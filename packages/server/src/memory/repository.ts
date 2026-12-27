@@ -29,7 +29,7 @@ export class MemoryRepository<
     store: MemoryStore<TType>,
     private readonly createId: () => string = v4,
   ) {
-    super({ read: (entity) => entity.id }, store);
+    super({}, store);
   }
 
   override async insert(dto: EntityInsert<TType>): Promise<TType> {

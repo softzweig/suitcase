@@ -26,7 +26,7 @@ const server = await createSuitcaseServer(definition, createPostgresServerAdapte
 Extend `AbstractDrizzleRepository` from this package when a repository needs a
 different mapping or a usage aggregate. It is Spindle's repository plus the one
 aggregate Suitcase's usage endpoints read, and pages by the row id unless a
-paging specification says otherwise.
+default `orderBy` is passed to `super`.
 
 ```ts
 import type { EntityInsert } from "@softzweig/spindle-core/repository";
@@ -56,8 +56,9 @@ export class AssetRepository extends AbstractDrizzleRepository<typeof assets, As
 ```
 
 The base class implements `findMany`, `insert`, `patchWhere` and `deleteWhere`
-once; `findOne`, `findById`, `findByIds`, `patch`, `delete`, `count`, `list` and
-`transaction` are built on them.
+once; `findOne`, `findById`, `findByIds`, `patch`, `delete`, `count`, `paginate`
+and `transaction` are built on them. `paginate` takes a `where` filter, an
+`orderBy`, a `limit` and the opaque `cursor` of the previous page.
 
 ## Transactions
 
