@@ -1,5 +1,25 @@
 # @softzweig/suitcase-http
 
+## 1.2.0
+
+### Minor Changes
+
+- [`e3d831d`](https://github.com/softzweig/suitcase/commit/e3d831df8b8136b64d3ea0b13c0c261a7837b65b) Thanks [@vinznt](https://github.com/vinznt)! - Move the Spindle peers onto the 0.7 family: `@softzweig/spindle-core` is `^0.4.0`,
+  `@softzweig/spindle-drizzle` `^0.7.0` and `@softzweig/spindle-memory` `^0.3.2`.
+  
+  Spindle 0.7 adds ranked PostgreSQL full-text search pagination: `PostgresRepository.search()` and
+  `buildSearchVector()` (exported from `@softzweig/spindle-drizzle/pg-core`), with the abstract
+  repository's page orchestration extracted into a protected `paginateRows()` method. The family
+  also carries the 0.3.1 patch, `SpindlePaginationError`, a `TypeError` subclass thrown for every
+  page request the pagination layer refuses, so a transport can map a bad page request without
+  catching every `TypeError`. No existing public API changes.
+
+### Patch Changes
+
+- Updated dependencies [[`e3d831d`](https://github.com/softzweig/suitcase/commit/e3d831df8b8136b64d3ea0b13c0c261a7837b65b)]:
+  - @softzweig/suitcase-client@1.2.0
+  - @softzweig/suitcase-core@1.3.0
+
 ## 1.1.1
 
 ### Patch Changes
