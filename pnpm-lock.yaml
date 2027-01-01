@@ -16,14 +16,14 @@ catalogs:
       specifier: 2.4.0
       version: 2.4.0
     '@softzweig/spindle-core':
-      specifier: ^0.3.0
-      version: 0.3.0
+      specifier: ^0.4.0
+      version: 0.4.0
     '@softzweig/spindle-drizzle':
-      specifier: ^0.6.0
-      version: 0.6.0
+      specifier: ^0.7.0
+      version: 0.7.0
     '@softzweig/spindle-memory':
-      specifier: ^0.3.0
-      version: 0.3.0
+      specifier: ^0.3.2
+      version: 0.3.2
     '@types/node':
       specifier: ^22.20.5
       version: 22.20.5
@@ -259,7 +259,7 @@ importers:
     devDependencies:
       '@softzweig/spindle-core':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@softzweig/suitcase-core':
         specifier: workspace:^
         version: link:../core
@@ -278,7 +278,7 @@ importers:
     devDependencies:
       '@softzweig/spindle-core':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@softzweig/suitcase-typescript-config':
         specifier: workspace:^
         version: link:../typescript-config
@@ -303,10 +303,10 @@ importers:
         version: 0.18.0
       '@softzweig/spindle-core':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@softzweig/spindle-drizzle':
         specifier: 'catalog:'
-        version: 0.6.0(@softzweig/spindle-core@0.3.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@types/pg@8.23.1)(pg@8.23.1))
+        version: 0.7.0(@softzweig/spindle-core@0.4.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@types/pg@8.23.1)(pg@8.23.1))
       '@softzweig/suitcase-core':
         specifier: workspace:^
         version: link:../core
@@ -339,10 +339,10 @@ importers:
         version: 0.5.16
       '@softzweig/spindle-core':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@softzweig/spindle-drizzle':
         specifier: 'catalog:'
-        version: 0.6.0(@softzweig/spindle-core@0.3.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@types/pg@8.23.1)(pg@8.23.1))
+        version: 0.7.0(@softzweig/spindle-core@0.4.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@types/pg@8.23.1)(pg@8.23.1))
       '@softzweig/suitcase-client':
         specifier: workspace:^
         version: link:../client
@@ -423,7 +423,7 @@ importers:
     devDependencies:
       '@softzweig/spindle-core':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@softzweig/suitcase-client':
         specifier: workspace:^
         version: link:../client
@@ -503,10 +503,10 @@ importers:
     devDependencies:
       '@softzweig/spindle-core':
         specifier: 'catalog:'
-        version: 0.3.0
+        version: 0.4.0
       '@softzweig/spindle-memory':
         specifier: 'catalog:'
-        version: 0.3.0(@softzweig/spindle-core@0.3.0)
+        version: 0.3.2(@softzweig/spindle-core@0.4.0)
       '@softzweig/suitcase-core':
         specifier: workspace:^
         version: link:../core
@@ -2429,22 +2429,22 @@ packages:
   '@so-ric/colorspace@1.1.6':
     resolution: {integrity: sha512-/KiKkpHNOBgkFJwu9sh48LkHSMYGyuTcSFK/qMBdnOAlrRJzRSXAOFB5qwzaVQuDl8wAvHVMkaASQDReTahxuw==}
 
-  '@softzweig/spindle-core@0.3.0':
-    resolution: {integrity: sha512-sq+y/tygWohFuTOQO3lEIr4WWSgQZIqQTKanxNBpHzs/TEoQe911LqI0HZCAjHdktdBPmfXVxWzDH8AtJC7kSA==, tarball: https://npm.pkg.github.com/download/@softzweig/spindle-core/0.3.0/c977883e50609a8211b070b2118443f67c9a3f86}
+  '@softzweig/spindle-core@0.4.0':
+    resolution: {integrity: sha512-pbwbqSpI8gf/8gsBwoWnPTQ+3dPui7oK8GmlD5uiQVp+wcnaOPD6lC0NSefBQ1zNp6i0qV7Vd2UDR/2P/VhXuQ==, tarball: https://npm.pkg.github.com/download/@softzweig/spindle-core/0.4.0/20ba7f5b16a3447f0a8fcd8838a231ee2a42bb24}
     engines: {node: '>=22'}
 
-  '@softzweig/spindle-drizzle@0.6.0':
-    resolution: {integrity: sha512-qBJ1hitpqVrTHpJKTa/r7RnWThZ7DrxN5/4t2EBuHfo4rl5YJTUZRtP+3Afj6eRcTIkhrEPQy+WZweyHlCB8cg==, tarball: https://npm.pkg.github.com/download/@softzweig/spindle-drizzle/0.6.0/02324ce1a0f2ab94afb5ea6bc3f3fe83f376f683}
+  '@softzweig/spindle-drizzle@0.7.0':
+    resolution: {integrity: sha512-DRfHSGfty/H594Tl9/brh9OXQdSSV4YIxNG2p2VhXbRhl/2fn3OedTkzj6JcdN7098uxx4mGD+O8Xyqx8ly7/Q==, tarball: https://npm.pkg.github.com/download/@softzweig/spindle-drizzle/0.7.0/e4116257aa17d274b1464b526b81c25f7ec4933a}
     engines: {node: '>=22'}
     peerDependencies:
-      '@softzweig/spindle-core': ^0.3.0
+      '@softzweig/spindle-core': ^0.4.0
       drizzle-orm: ^0.45.4
 
-  '@softzweig/spindle-memory@0.3.0':
-    resolution: {integrity: sha512-fKkrRNXKc3LNcMzCefn1BMuO4J2E68xdZZc2nz4cWPrX3CsguB6eAsf9E+CbSsk51cwLofT+cMmlHp5vj8oNNQ==, tarball: https://npm.pkg.github.com/download/@softzweig/spindle-memory/0.3.0/15a6f0c1fe884d8d043af4a787745e24cc9d3a5c}
+  '@softzweig/spindle-memory@0.3.2':
+    resolution: {integrity: sha512-D5jP67tHCsmudFe6s3pFmbbbZlv0nCfkZDRePDZxlqrE9prCq1C2X5B4cMdqAXV4b6Q2H7NPSN0OVqahXK3EXQ==, tarball: https://npm.pkg.github.com/download/@softzweig/spindle-memory/0.3.2/ebcfc867113bcb6f49d360f8ca33a7331c77d756}
     engines: {node: '>=22'}
     peerDependencies:
-      '@softzweig/spindle-core': ^0.3.0
+      '@softzweig/spindle-core': ^0.4.0
 
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
@@ -7396,18 +7396,18 @@ snapshots:
       color: 5.0.3
       text-hex: 1.0.0
 
-  '@softzweig/spindle-core@0.3.0':
+  '@softzweig/spindle-core@0.4.0':
     dependencies:
       zod: 4.6.7
 
-  '@softzweig/spindle-drizzle@0.6.0(@softzweig/spindle-core@0.3.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@types/pg@8.23.1)(pg@8.23.1))':
+  '@softzweig/spindle-drizzle@0.7.0(@softzweig/spindle-core@0.4.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@types/pg@8.23.1)(pg@8.23.1))':
     dependencies:
-      '@softzweig/spindle-core': 0.3.0
+      '@softzweig/spindle-core': 0.4.0
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.16)(@libsql/client@0.18.0)(@types/pg@8.23.1)(pg@8.23.1)
 
-  '@softzweig/spindle-memory@0.3.0(@softzweig/spindle-core@0.3.0)':
+  '@softzweig/spindle-memory@0.3.2(@softzweig/spindle-core@0.4.0)':
     dependencies:
-      '@softzweig/spindle-core': 0.3.0
+      '@softzweig/spindle-core': 0.4.0
       fast-deep-equal: 3.1.3
 
   '@swc/helpers@0.5.23':
